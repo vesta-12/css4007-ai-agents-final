@@ -2,8 +2,6 @@
 
 Sofiya Serbina · CSS 4007 · ОТК.ai
 
-The instructor permits submission up to the following Tuesday practical session.
-
 ## Completed Work
 
 I integrated five model-callable tools through a Python dispatcher. The model selects tools and arguments, observes the returned results and chooses its next action.
