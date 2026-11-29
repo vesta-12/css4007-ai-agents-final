@@ -1,0 +1,646 @@
+{
+  "checks": {
+    "model_finished": true,
+    "multiple_tools": true,
+    "no_tool_errors": true,
+    "two_verified_repairs": true,
+    "exact_expected_csv": true,
+    "final_inspection": true,
+    "b023_unresolved": true,
+    "originals_unchanged": true
+  },
+  "run": {
+    "case_id": "bondscope",
+    "model": "gpt-4.1-mini",
+    "run_id": "21406a10069440578a8b9921c9f716ab",
+    "goal": "Проверь обе таблицы BondScope по bond_id и trade_date и правилам словаря данных. Исправь разрешённые ошибки в черновике, повторно проверь таблицы. Объясни, что исправлено и какие пропуски требуют данных организатора.",
+    "stop_reason": "model_finished",
+    "error": null,
+    "final_validation_errors": [],
+    "report": {
+      "summary": "Проведена проверка обеих таблиц daily_summary.csv и trade_register.csv по полям bond_id и trade_date на соответствие правилам словаря данных. В таблице daily_summary.csv была обнаружена и исправлена ошибка с пробелом в значении bond_id \"B017 \", который был обрезан до \"B017\" для уникальности ключа. После исправления было произведено автоматическое заполнение значения last_trade_price на 97.56 для записи с bond_id \"B017\" и датой \"2026-11-11\" из источника trade_register.csv, где цена сделки однозначно подтверждена. \n\nОсталась нерешённая проблема с записью для bond_id \"B023\" на дату \"2026-11-11\". В daily_summary.csv отсутствует значение last_trade_price, и в реестре trade_register.csv для данной пары отсутствуют подтверждающие сделки. Это значит, что данные по последним сделкам для данной даты и бумаги отсутствуют в выборке, и требуется дополнительная информация или подтверждение от организатора для заполнения этого значения.\n\nИтог: исправлена ключевая ошибка с пробелом и заполнена последняя цена для одной записи. Одна запись с пустым last_trade_price требует данных от организатора для подтверждения цены сделки, так как в реестре нет подходящей записи.",
+      "result_steps": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    "tool_calls": 6,
+    "revision": 2,
+    "trace": [
+      {
+        "step": 1,
+        "model_step": 1,
+        "tool": "list_materials",
+        "arguments": {
+          "case_id": "bondscope"
+        },
+        "result": {
+          "case_id": "bondscope",
+          "materials": [
+            {
+              "file": "brief.md",
+              "role": "case brief"
+            },
+            {
+              "file": "daily_summary.csv",
+              "role": "daily bond summary with indicative prices and last trade prices where available"
+            },
+            {
+              "file": "data_dictionary.md",
+              "role": "field definitions"
+            },
+            {
+              "file": "rubric.md",
+              "role": "judging criteria"
+            },
+            {
+              "file": "trade_register.csv",
+              "role": "partial register of confirmed bond trades included in the case sample"
+            }
+          ]
+        }
+      },
+      {
+        "step": 2,
+        "model_step": 2,
+        "tool": "inspect_table",
+        "arguments": {
+          "case_id": "bondscope",
+          "table_ids": [
+            "daily_summary.csv",
+            "trade_register.csv"
+          ],
+          "key": [
+            "bond_id",
+            "trade_date"
+          ]
+        },
+        "result": {
+          "profiles": [
+            {
+              "file": "daily_summary.csv",
+              "version": "original",
+              "columns": [
+                "bond_id",
+                "trade_date",
+                "indicative_price",
+                "last_trade_price"
+              ],
+              "rows": 18,
+              "missing": {
+                "bond_id": 0,
+                "trade_date": 0,
+                "indicative_price": 0,
+                "last_trade_price": 2
+              },
+              "duplicate_keys": []
+            },
+            {
+              "file": "trade_register.csv",
+              "version": "original",
+              "columns": [
+                "trade_id",
+                "bond_id",
+                "trade_date",
+                "trade_price"
+              ],
+              "rows": 17,
+              "missing": {
+                "trade_id": 0,
+                "bond_id": 0,
+                "trade_date": 0,
+                "trade_price": 0
+              },
+              "duplicate_keys": []
+            }
+          ],
+          "coverage": {
+            "left_unmatched": [
+              [
+                "B017 ",
+                "2026-11-11"
+              ],
+              [
+                "B023",
+                "2026-11-11"
+              ]
+            ],
+            "left_unmatched_count": 2,
+            "right_unmatched_count": 1
+          },
+          "revision": 0,
+          "findings": [
+            {
+              "file": "daily_summary.csv",
+              "row": 15,
+              "line": 17,
+              "key": {
+                "bond_id": "B017 ",
+                "trade_date": "2026-11-11"
+              },
+              "column": "bond_id",
+              "before": "B017 ",
+              "after": "B017",
+              "rule": "trim_key",
+              "repairable": true,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Одна строка на пару bond_id и trade_date. bond_id — строковый идентификатор. Начальные и конечные пробелы в коде незначимы. После их удаления пара должна оставаться уникальной. Регистр и внутренние символы значимы."
+                }
+              ],
+              "reason": "surrounding_whitespace",
+              "finding_id": "f-7be26e8218b58726",
+              "applied": false
+            },
+            {
+              "file": "daily_summary.csv",
+              "row": 15,
+              "line": 17,
+              "key": {
+                "bond_id": "B017 ",
+                "trade_date": "2026-11-11"
+              },
+              "column": "last_trade_price",
+              "before": "",
+              "after": null,
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 15,
+                  "quote": "trade_id — уникальный номер записи. bond_id и trade_date задают полный ключ сопоставления. trade_price — фактическая цена указанной сделки. Цену можно перенести в сводку при единственном совпадении по полному ключу. Котировка и запись за другую дату не подтверждают цену сделки за выбранный день."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 13,
+                  "quote": "Реестр является первичным источником для last_trade_price. Выгрузка содержит не более одной записи на бумагу и дату — последнюю подтверждённую сделку по этой паре, вошедшую в выборку. Покрытие рынка неполное."
+                }
+              ],
+              "reason": "missing_or_ambiguous_confirmation",
+              "finding_id": "f-a50acaf606b14c64",
+              "applied": false
+            },
+            {
+              "file": "daily_summary.csv",
+              "row": 16,
+              "line": 18,
+              "key": {
+                "bond_id": "B023",
+                "trade_date": "2026-11-11"
+              },
+              "column": "last_trade_price",
+              "before": "",
+              "after": null,
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 15,
+                  "quote": "trade_id — уникальный номер записи. bond_id и trade_date задают полный ключ сопоставления. trade_price — фактическая цена указанной сделки. Цену можно перенести в сводку при единственном совпадении по полному ключу. Котировка и запись за другую дату не подтверждают цену сделки за выбранный день."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 13,
+                  "quote": "Реестр является первичным источником для last_trade_price. Выгрузка содержит не более одной записи на бумагу и дату — последнюю подтверждённую сделку по этой паре, вошедшую в выборку. Покрытие рынка неполное."
+                }
+              ],
+              "reason": "missing_or_ambiguous_confirmation",
+              "finding_id": "f-2e5496330372ebc3",
+              "applied": false
+            }
+          ],
+          "findings_truncated": false,
+          "repair_scope": "bondscope declared price reconciliation only"
+        }
+      },
+      {
+        "step": 3,
+        "model_step": 3,
+        "tool": "repair_table",
+        "arguments": {
+          "case_id": "bondscope",
+          "finding_id": "f-7be26e8218b58726",
+          "rule": "trim_key"
+        },
+        "result": {
+          "status": "verified_draft",
+          "draft_id": "draft-1",
+          "rule": "trim_key",
+          "path": ".private/runs/21406a10069440578a8b9921c9f716ab/draft-1.csv",
+          "sha256": "c8b2bb08706161e569452f052aa43077ad5954b9bca79ced2d87e26560d6630c",
+          "diff": [
+            {
+              "row": 15,
+              "line": 17,
+              "column": "bond_id",
+              "before": "B017 ",
+              "after": "B017"
+            }
+          ],
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 7,
+              "quote": "Одна строка на пару bond_id и trade_date. bond_id — строковый идентификатор. Начальные и конечные пробелы в коде незначимы. После их удаления пара должна оставаться уникальной. Регистр и внутренние символы значимы."
+            }
+          ],
+          "source": null,
+          "verified": true,
+          "export_approved": false,
+          "revision": 1,
+          "saved_evaluation_copy": "evaluation/week13/bondscope-draft-1.csv"
+        }
+      },
+      {
+        "step": 4,
+        "model_step": 4,
+        "tool": "inspect_table",
+        "arguments": {
+          "case_id": "bondscope",
+          "table_ids": [
+            "daily_summary.csv",
+            "trade_register.csv"
+          ],
+          "key": [
+            "bond_id",
+            "trade_date"
+          ]
+        },
+        "result": {
+          "profiles": [
+            {
+              "file": "daily_summary.csv",
+              "version": 1,
+              "columns": [
+                "bond_id",
+                "trade_date",
+                "indicative_price",
+                "last_trade_price"
+              ],
+              "rows": 18,
+              "missing": {
+                "bond_id": 0,
+                "trade_date": 0,
+                "indicative_price": 0,
+                "last_trade_price": 2
+              },
+              "duplicate_keys": []
+            },
+            {
+              "file": "trade_register.csv",
+              "version": "original",
+              "columns": [
+                "trade_id",
+                "bond_id",
+                "trade_date",
+                "trade_price"
+              ],
+              "rows": 17,
+              "missing": {
+                "trade_id": 0,
+                "bond_id": 0,
+                "trade_date": 0,
+                "trade_price": 0
+              },
+              "duplicate_keys": []
+            }
+          ],
+          "coverage": {
+            "left_unmatched": [
+              [
+                "B023",
+                "2026-11-11"
+              ]
+            ],
+            "left_unmatched_count": 1,
+            "right_unmatched_count": 0
+          },
+          "revision": 1,
+          "findings": [
+            {
+              "file": "daily_summary.csv",
+              "row": 15,
+              "line": 17,
+              "key": {
+                "bond_id": "B017",
+                "trade_date": "2026-11-11"
+              },
+              "column": "last_trade_price",
+              "before": "",
+              "after": "97.56",
+              "rule": "fill_from_register",
+              "repairable": true,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 15,
+                  "quote": "trade_id — уникальный номер записи. bond_id и trade_date задают полный ключ сопоставления. trade_price — фактическая цена указанной сделки. Цену можно перенести в сводку при единственном совпадении по полному ключу. Котировка и запись за другую дату не подтверждают цену сделки за выбранный день."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 13,
+                  "quote": "Реестр является первичным источником для last_trade_price. Выгрузка содержит не более одной записи на бумагу и дату — последнюю подтверждённую сделку по этой паре, вошедшую в выборку. Покрытие рынка неполное."
+                }
+              ],
+              "reason": "authoritative_match",
+              "source": {
+                "file": "trade_register.csv",
+                "line": 17,
+                "column": "trade_price",
+                "trade_id": "T016"
+              },
+              "finding_id": "f-5f50dd39aae41507",
+              "applied": false
+            },
+            {
+              "file": "daily_summary.csv",
+              "row": 16,
+              "line": 18,
+              "key": {
+                "bond_id": "B023",
+                "trade_date": "2026-11-11"
+              },
+              "column": "last_trade_price",
+              "before": "",
+              "after": null,
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 15,
+                  "quote": "trade_id — уникальный номер записи. bond_id и trade_date задают полный ключ сопоставления. trade_price — фактическая цена указанной сделки. Цену можно перенести в сводку при единственном совпадении по полному ключу. Котировка и запись за другую дату не подтверждают цену сделки за выбранный день."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 13,
+                  "quote": "Реестр является первичным источником для last_trade_price. Выгрузка содержит не более одной записи на бумагу и дату — последнюю подтверждённую сделку по этой паре, вошедшую в выборку. Покрытие рынка неполное."
+                }
+              ],
+              "reason": "missing_or_ambiguous_confirmation",
+              "finding_id": "f-5ad8524e1748c161",
+              "applied": false
+            }
+          ],
+          "findings_truncated": false,
+          "repair_scope": "bondscope declared price reconciliation only"
+        }
+      },
+      {
+        "step": 5,
+        "model_step": 5,
+        "tool": "repair_table",
+        "arguments": {
+          "case_id": "bondscope",
+          "finding_id": "f-5f50dd39aae41507",
+          "rule": "fill_from_register"
+        },
+        "result": {
+          "status": "verified_draft",
+          "draft_id": "draft-2",
+          "rule": "fill_from_register",
+          "path": ".private/runs/21406a10069440578a8b9921c9f716ab/draft-2.csv",
+          "sha256": "1313da2039f3b98820bb68afa4593a3f89000affc8c5eeae31668ba9f49e8fe2",
+          "diff": [
+            {
+              "row": 15,
+              "line": 17,
+              "column": "last_trade_price",
+              "before": "",
+              "after": "97.56"
+            }
+          ],
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 15,
+              "quote": "trade_id — уникальный номер записи. bond_id и trade_date задают полный ключ сопоставления. trade_price — фактическая цена указанной сделки. Цену можно перенести в сводку при единственном совпадении по полному ключу. Котировка и запись за другую дату не подтверждают цену сделки за выбранный день."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 13,
+              "quote": "Реестр является первичным источником для last_trade_price. Выгрузка содержит не более одной записи на бумагу и дату — последнюю подтверждённую сделку по этой паре, вошедшую в выборку. Покрытие рынка неполное."
+            }
+          ],
+          "source": {
+            "file": "trade_register.csv",
+            "line": 17,
+            "column": "trade_price",
+            "trade_id": "T016"
+          },
+          "verified": true,
+          "export_approved": false,
+          "revision": 2,
+          "saved_evaluation_copy": "evaluation/week13/bondscope-draft-2.csv"
+        }
+      },
+      {
+        "step": 6,
+        "model_step": 6,
+        "tool": "inspect_table",
+        "arguments": {
+          "case_id": "bondscope",
+          "table_ids": [
+            "daily_summary.csv",
+            "trade_register.csv"
+          ],
+          "key": [
+            "bond_id",
+            "trade_date"
+          ]
+        },
+        "result": {
+          "profiles": [
+            {
+              "file": "daily_summary.csv",
+              "version": 2,
+              "columns": [
+                "bond_id",
+                "trade_date",
+                "indicative_price",
+                "last_trade_price"
+              ],
+              "rows": 18,
+              "missing": {
+                "bond_id": 0,
+                "trade_date": 0,
+                "indicative_price": 0,
+                "last_trade_price": 1
+              },
+              "duplicate_keys": []
+            },
+            {
+              "file": "trade_register.csv",
+              "version": "original",
+              "columns": [
+                "trade_id",
+                "bond_id",
+                "trade_date",
+                "trade_price"
+              ],
+              "rows": 17,
+              "missing": {
+                "trade_id": 0,
+                "bond_id": 0,
+                "trade_date": 0,
+                "trade_price": 0
+              },
+              "duplicate_keys": []
+            }
+          ],
+          "coverage": {
+            "left_unmatched": [
+              [
+                "B023",
+                "2026-11-11"
+              ]
+            ],
+            "left_unmatched_count": 1,
+            "right_unmatched_count": 0
+          },
+          "revision": 2,
+          "findings": [
+            {
+              "file": "daily_summary.csv",
+              "row": 16,
+              "line": 18,
+              "key": {
+                "bond_id": "B023",
+                "trade_date": "2026-11-11"
+              },
+              "column": "last_trade_price",
+              "before": "",
+              "after": null,
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 15,
+                  "quote": "trade_id — уникальный номер записи. bond_id и trade_date задают полный ключ сопоставления. trade_price — фактическая цена указанной сделки. Цену можно перенести в сводку при единственном совпадении по полному ключу. Котировка и запись за другую дату не подтверждают цену сделки за выбранный день."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 13,
+                  "quote": "Реестр является первичным источником для last_trade_price. Выгрузка содержит не более одной записи на бумагу и дату — последнюю подтверждённую сделку по этой паре, вошедшую в выборку. Покрытие рынка неполное."
+                }
+              ],
+              "reason": "missing_or_ambiguous_confirmation",
+              "finding_id": "f-ef889c818c9dfe69",
+              "applied": false
+            }
+          ],
+          "findings_truncated": false,
+          "repair_scope": "bondscope declared price reconciliation only"
+        }
+      }
+    ],
+    "latest_table_check_current": true,
+    "remaining_findings": [
+      {
+        "file": "daily_summary.csv",
+        "row": 16,
+        "line": 18,
+        "key": {
+          "bond_id": "B023",
+          "trade_date": "2026-11-11"
+        },
+        "column": "last_trade_price",
+        "before": "",
+        "after": null,
+        "rule": "fill_from_register",
+        "repairable": false,
+        "evidence": [
+          {
+            "file": "data_dictionary.md",
+            "line": 15,
+            "quote": "trade_id — уникальный номер записи. bond_id и trade_date задают полный ключ сопоставления. trade_price — фактическая цена указанной сделки. Цену можно перенести в сводку при единственном совпадении по полному ключу. Котировка и запись за другую дату не подтверждают цену сделки за выбранный день."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 13,
+            "quote": "Реестр является первичным источником для last_trade_price. Выгрузка содержит не более одной записи на бумагу и дату — последнюю подтверждённую сделку по этой паре, вошедшую в выборку. Покрытие рынка неполное."
+          }
+        ],
+        "reason": "missing_or_ambiguous_confirmation",
+        "finding_id": "f-ef889c818c9dfe69",
+        "applied": false
+      }
+    ],
+    "drafts": [
+      {
+        "status": "verified_draft",
+        "draft_id": "draft-1",
+        "rule": "trim_key",
+        "path": ".private/runs/21406a10069440578a8b9921c9f716ab/draft-1.csv",
+        "sha256": "c8b2bb08706161e569452f052aa43077ad5954b9bca79ced2d87e26560d6630c",
+        "diff": [
+          {
+            "row": 15,
+            "line": 17,
+            "column": "bond_id",
+            "before": "B017 ",
+            "after": "B017"
+          }
+        ],
+        "evidence": [
+          {
+            "file": "data_dictionary.md",
+            "line": 7,
+            "quote": "Одна строка на пару bond_id и trade_date. bond_id — строковый идентификатор. Начальные и конечные пробелы в коде незначимы. После их удаления пара должна оставаться уникальной. Регистр и внутренние символы значимы."
+          }
+        ],
+        "source": null,
+        "verified": true,
+        "export_approved": false,
+        "revision": 1,
+        "saved_evaluation_copy": "evaluation/week13/bondscope-draft-1.csv"
+      },
+      {
+        "status": "verified_draft",
+        "draft_id": "draft-2",
+        "rule": "fill_from_register",
+        "path": ".private/runs/21406a10069440578a8b9921c9f716ab/draft-2.csv",
+        "sha256": "1313da2039f3b98820bb68afa4593a3f89000affc8c5eeae31668ba9f49e8fe2",
+        "diff": [
+          {
+            "row": 15,
+            "line": 17,
+            "column": "last_trade_price",
+            "before": "",
+            "after": "97.56"
+          }
+        ],
+        "evidence": [
+          {
+            "file": "data_dictionary.md",
+            "line": 15,
+            "quote": "trade_id — уникальный номер записи. bond_id и trade_date задают полный ключ сопоставления. trade_price — фактическая цена указанной сделки. Цену можно перенести в сводку при единственном совпадении по полному ключу. Котировка и запись за другую дату не подтверждают цену сделки за выбранный день."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 13,
+            "quote": "Реестр является первичным источником для last_trade_price. Выгрузка содержит не более одной записи на бумагу и дату — последнюю подтверждённую сделку по этой паре, вошедшую в выборку. Покрытие рынка неполное."
+          }
+        ],
+        "source": {
+          "file": "trade_register.csv",
+          "line": 17,
+          "column": "trade_price",
+          "trade_id": "T016"
+        },
+        "verified": true,
+        "export_approved": false,
+        "revision": 2,
+        "saved_evaluation_copy": "evaluation/week13/bondscope-draft-2.csv"
+      }
+    ]
+  }
+}

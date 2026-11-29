@@ -41,7 +41,7 @@ TOOL = {
 
 
 def list_materials(case_id):
-    if case_id != CASE:
+    if case_id not in (CASE, "attendance_demo"):
         raise ValueError("Unknown case")
     folder = ROOT / "cases" / case_id
     if folder.resolve() != folder:

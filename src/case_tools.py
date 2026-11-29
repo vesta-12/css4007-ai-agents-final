@@ -1,0 +1,298 @@
+"""Case-scoped tools. Repairs are verified drafts and cannot publish source changes."""
+import copy
+import csv
+import hashlib
+import io
+import json
+import os
+import tempfile
+import uuid
+from collections import Counter, defaultdict
+from pathlib import Path
+
+import bondscope
+import evidence
+
+MAX_BYTES = 512_000
+MAX_ROWS = 5000
+MAX_FINDINGS = 60
+REPAIR_RULES = ("trim_key", "fill_from_register")
+# Author-maintained policy. These exact participant instructions authorize the rules.
+BOND_POLICY = {
+    "trim_key": "Одна строка на пару bond_id и trade_date. bond_id — строковый идентификатор. Начальные и конечные пробелы в коде незначимы. После их удаления пара должна оставаться уникальной. Регистр и внутренние символы значимы.",
+    "authority": "Реестр является первичным источником для last_trade_price. Выгрузка содержит не более одной записи на бумагу и дату — последнюю подтверждённую сделку по этой паре, вошедшую в выборку. Покрытие рынка неполное.",
+    "fill_from_register": "trade_id — уникальный номер записи. bond_id и trade_date задают полный ключ сопоставления. trade_price — фактическая цена указанной сделки. Цену можно перенести в сводку при единственном совпадении по полному ключу. Котировка и запись за другую дату не подтверждают цену сделки за выбранный день.",
+}
+
+
+def fingerprint(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def read_table(raw):
+    reader = csv.reader(io.StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
+    header = next(reader, None)
+    if not header or any(not h for h in header) or len(set(header)) != len(header):
+        raise ValueError("CSV needs unique nonempty column names")
+    rows, lines = [], []
+    line_number = reader.line_num + 1
+    for values in reader:
+        if len(values) != len(header):
+            raise ValueError("CSV row has a different number of columns")
+        rows.append(dict(zip(header, values)))
+        lines.append(line_number)
+        line_number = reader.line_num + 1
+        if len(rows) > MAX_ROWS:
+            raise ValueError("CSV row limit exceeded")
+    return {"header": header, "rows": rows, "lines": lines}
+
+
+def table_bytes(table):
+    handle = io.StringIO(newline="")
+    writer = csv.DictWriter(handle, fieldnames=table["header"], lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(table["rows"])
+    return handle.getvalue().encode("utf-8")
+
+
+def index_rows(table, key):
+    result = defaultdict(list)
+    for number, row in enumerate(table["rows"]):
+        result[tuple(row[column] for column in key)].append(number)
+    return result
+
+
+class CaseRun:
+    def __init__(self, case_id):
+        self.case_id = case_id
+        self.materials = bondscope.list_materials(case_id)
+        self.folder = bondscope.ROOT / "cases" / case_id
+        self.run_id = uuid.uuid4().hex
+        self.raw = {}
+        for item in self.materials:
+            path = self.folder / item["file"]
+            if path.stat().st_size > MAX_BYTES:
+                raise ValueError("Source file exceeds size limit")
+            self.raw[item["file"]] = path.read_bytes()
+        self.revision = 0
+        self.drafts = {}
+        self.findings = {}
+        self.repairs = {}
+        self.trace = []
+
+    def check_sources(self):
+        current = bondscope.list_materials(self.case_id)
+        if current != self.materials:
+            raise ValueError("Source inventory changed; start a new run")
+        for name, raw in self.raw.items():
+            if (self.folder / name).read_bytes() != raw:
+                raise ValueError("Source content changed; start a new run")
+
+    def list_materials(self):
+        self.check_sources()
+        return {"case_id": self.case_id, "materials": self.materials}
+
+    def find_evidence(self, file_id, query):
+        self.check_sources()
+        return evidence.find_evidence(self.case_id, file_id, query)
+
+    def table(self, name):
+        if name not in self.raw or not name.endswith(".csv"):
+            raise ValueError("Expected an available case CSV ID")
+        if name in self.drafts:
+            return copy.deepcopy(self.drafts[name])
+        return read_table(self.raw[name])
+
+    def policy_evidence(self, rule):
+        text = self.raw.get("data_dictionary.md", b"").decode("utf-8-sig")
+        required = [BOND_POLICY[rule]]
+        if rule == "fill_from_register":
+            required.append(BOND_POLICY["authority"])
+        passages = []
+        for quote in required:
+            matches = [n for n, line in enumerate(text.splitlines(), 1) if line == quote]
+            if len(matches) != 1:
+                return []
+            passages.append({"file": "data_dictionary.md", "line": matches[0], "quote": quote})
+        return passages
+
+    def inspect_table(self, table_ids, key):
+        self.check_sources()
+        tables = {name: self.table(name) for name in table_ids}
+        profiles = []
+        for name, table in tables.items():
+            if key and not set(key).issubset(table["header"]):
+                raise ValueError("Join key is missing from a table")
+            groups = index_rows(table, key) if key else {}
+            profiles.append({
+                "file": name, "version": self.revision if name in self.drafts else "original",
+                "columns": table["header"], "rows": len(table["rows"]),
+                "missing": {h: sum(r[h] == "" for r in table["rows"]) for h in table["header"]},
+                "duplicate_keys": [{"key": list(k), "lines": [table["lines"][i] for i in v]}
+                                   for k, v in groups.items() if len(v) > 1][:MAX_FINDINGS],
+            })
+        coverage = None
+        if len(tables) == 2 and key:
+            left, right = (index_rows(t, key) for t in tables.values())
+            coverage = {
+                "left_unmatched": [list(k) for k in left if k not in right][:MAX_FINDINGS],
+                "left_unmatched_count": sum(k not in right for k in left),
+                "right_unmatched_count": sum(k not in left for k in right),
+            }
+        found = []
+        if (self.case_id == "bondscope"
+                and set(tables) == {"daily_summary.csv", "trade_register.csv"}
+                and key == ["bond_id", "trade_date"]):
+            found = self.bond_findings(tables)
+        public = []
+        for finding in found[:MAX_FINDINGS]:
+            identity = json.dumps([self.revision, finding], ensure_ascii=False, sort_keys=True).encode()
+            finding_id = "f-" + fingerprint(identity)[:16]
+            self.findings[finding_id] = dict(finding, revision=self.revision)
+            public.append(dict(finding, finding_id=finding_id, applied=False))
+        return {"profiles": profiles, "coverage": coverage, "revision": self.revision,
+                "findings": public, "findings_truncated": len(found) > MAX_FINDINGS,
+                "repair_scope": "bondscope declared price reconciliation only"}
+
+    def bond_findings(self, tables):
+        summary, register = tables["daily_summary.csv"], tables["trade_register.csv"]
+        needed = {"bond_id", "trade_date", "last_trade_price"}
+        if not needed.issubset(summary["header"]) or not {
+                "bond_id", "trade_date", "trade_id", "trade_price"}.issubset(register["header"]):
+            raise ValueError("Required reconciliation columns are missing")
+        key = ["bond_id", "trade_date"]
+        source_index = index_rows(register, key)
+        normalized_keys = Counter((r["bond_id"].strip(), r["trade_date"]) for r in summary["rows"])
+        target_index = index_rows(summary, key)
+        findings = []
+        for index, row in enumerate(summary["rows"]):
+            clean_key = (row["bond_id"].strip(), row["trade_date"])
+            key_value = tuple(row[k] for k in key)
+            base = {"file": "daily_summary.csv", "row": index, "line": summary["lines"][index],
+                    "key": dict(zip(key, key_value))}
+            matches = source_index.get(key_value, [])
+            if row["bond_id"] != clean_key[0]:
+                refs = self.policy_evidence("trim_key")
+                allowed = (bool(refs) and bool(clean_key[0]) and normalized_keys[clean_key] == 1
+                           and len(source_index.get(clean_key, [])) == 1)
+                findings.append(dict(base, column="bond_id", before=row["bond_id"], after=clean_key[0],
+                                     rule="trim_key", repairable=allowed, evidence=refs,
+                                     reason="surrounding_whitespace" if allowed else "trim_blocked_by_policy_or_key_ambiguity"))
+            if len(matches) > 1:
+                findings.append(dict(base, rule=None, repairable=False, reason="ambiguous_source_key"))
+                continue
+            if row["last_trade_price"] == "":
+                refs = self.policy_evidence("fill_from_register")
+                price = register["rows"][matches[0]]["trade_price"] if len(matches) == 1 else ""
+                allowed = bool(price and refs) and len(target_index[key_value]) == 1 and all(key_value)
+                finding = dict(base, column="last_trade_price", before="", after=price or None,
+                               rule="fill_from_register", repairable=bool(allowed), evidence=refs,
+                               reason="authoritative_match" if allowed else "missing_or_ambiguous_confirmation")
+                if matches:
+                    finding["source"] = {"file": "trade_register.csv", "line": register["lines"][matches[0]],
+                                         "column": "trade_price", "trade_id": register["rows"][matches[0]]["trade_id"]}
+                findings.append(finding)
+            elif matches and row["last_trade_price"] != register["rows"][matches[0]]["trade_price"]:
+                findings.append(dict(base, rule=None, repairable=False, reason="conflicting_existing_price"))
+        return findings
+
+    def repair_table(self, finding_id, rule):
+        self.check_sources()
+        if finding_id in self.repairs:
+            previous = self.repairs[finding_id]
+            if previous["rule"] != rule:
+                raise ValueError("Rule does not match the recorded repair")
+            return dict(previous, repeated=True, current_revision=self.revision)
+        finding = self.findings.get(finding_id)
+        if not finding or finding["revision"] != self.revision:
+            raise ValueError("Unknown or stale finding; inspect current tables")
+        if finding.get("rule") != rule or not finding.get("repairable"):
+            raise ValueError("This finding has no permitted repair")
+        before = self.table(finding["file"])
+        draft = copy.deepcopy(before)
+        row, column = finding["row"], finding["column"]
+        if draft["rows"][row][column] != finding["before"]:
+            raise ValueError("Cell changed since inspection")
+        draft["rows"][row][column] = finding["after"]
+        diff = []
+        for index, (old, new) in enumerate(zip(before["rows"], draft["rows"])):
+            for field in before["header"]:
+                if old[field] != new[field]:
+                    diff.append({"row": index, "line": before["lines"][index], "column": field,
+                                 "before": old[field], "after": new[field]})
+        expected = [{"row": row, "line": before["lines"][row], "column": column,
+                     "before": finding["before"], "after": finding["after"]}]
+        old_keys = index_rows(before, ["bond_id", "trade_date"])
+        new_keys = index_rows(draft, ["bond_id", "trade_date"])
+        collisions = any(len(v) > 1 and len(v) > len(old_keys.get(k, [])) for k, v in new_keys.items())
+        raw = table_bytes(draft)
+        reread = read_table(raw)
+        source = self.table("trade_register.csv")
+        match = index_rows(source, ["bond_id", "trade_date"]).get(
+            tuple(draft["rows"][row][k] for k in ("bond_id", "trade_date")), [])
+        verified = diff == expected and not collisions and len(match) == 1 and reread["rows"] == draft["rows"]
+        if rule == "fill_from_register":
+            verified = verified and source["rows"][match[0]]["trade_price"] == draft["rows"][row][column]
+        if not verified:
+            raise ValueError("Post-repair verification failed")
+        self.check_sources()
+        folder = bondscope.ROOT / ".private" / "runs" / self.run_id
+        # Every parent must be a real directory below the project root.
+        for parent in (folder.parent.parent, folder.parent, folder):
+            parent.mkdir(exist_ok=True)
+            if parent.resolve() != parent:
+                raise ValueError("Draft directory must not be a symlink")
+        draft_id = f"draft-{self.revision + 1}"
+        destination = folder / (draft_id + ".csv")
+        with tempfile.NamedTemporaryFile(dir=folder, delete=False) as handle:
+            temporary = Path(handle.name)
+            handle.write(raw)
+        try:
+            if read_table(temporary.read_bytes())["rows"] != draft["rows"]:
+                raise ValueError("Written draft verification failed")
+            os.replace(temporary, destination)
+        finally:
+            temporary.unlink(missing_ok=True)
+        self.revision += 1
+        self.drafts[finding["file"]] = reread
+        result = {"status": "verified_draft", "draft_id": draft_id, "rule": rule,
+                  "path": str(destination.relative_to(bondscope.ROOT)), "sha256": fingerprint(raw),
+                  "diff": diff, "evidence": finding["evidence"], "source": finding.get("source"),
+                  "verified": True, "export_approved": False, "revision": self.revision}
+        self.repairs[finding_id] = result
+        return result
+
+    def run_baseline(self, train_id, validation_id, target, metric):
+        self.check_sources()
+        if (self.case_id, train_id, validation_id, target, metric) != (
+                "attendance_demo", "train.csv", "validation.csv", "attended", "accuracy"):
+            raise ValueError("No declared baseline configuration for these inputs")
+        expected_rules = (
+            "train.csv is the training source. validation.csv is an independent development validation source.",
+            "Accuracy is correct predictions divided by validation records. Select the majority using training labels only. For equal training counts select 0.",
+        )
+        dictionary = self.raw.get("data_dictionary.md", b"").decode("utf-8-sig").splitlines()
+        if not all(rule in dictionary for rule in expected_rules):
+            raise ValueError("Baseline data-role instructions changed")
+        train, validation = self.table(train_id), self.table(validation_id)
+        for table in (train, validation):
+            if not {"participant_id", target}.issubset(table["header"]) or not table["rows"]:
+                raise ValueError("Baseline requires IDs, labels and nonempty samples")
+            ids = [r["participant_id"] for r in table["rows"]]
+            if not all(ids) or len(set(ids)) != len(ids):
+                raise ValueError("Baseline participant IDs must be nonempty and unique")
+            if any(r[target] not in ("0", "1") for r in table["rows"]):
+                raise ValueError("Labels must be exactly 0 or 1")
+        if set(r["participant_id"] for r in train["rows"]) & set(r["participant_id"] for r in validation["rows"]):
+            raise ValueError("Training and validation participants overlap")
+        counts = Counter(r[target] for r in train["rows"])
+        if len(counts) != 2:
+            raise ValueError("Training must contain both classes")
+        majority = max(("0", "1"), key=lambda label: counts[label])
+        correct = sum(r[target] == majority for r in validation["rows"])
+        return {"status": "measured", "method": "training_majority", "prediction": majority,
+                "train_records": len(train["rows"]), "validation_records": len(validation["rows"]),
+                "correct": correct, "accuracy": correct / len(validation["rows"]),
+                "training_class_counts": dict(counts),
+                "evidence": [{"file": "data_dictionary.md", "line": dictionary.index(rule) + 1, "quote": rule}
+                             for rule in expected_rules]}

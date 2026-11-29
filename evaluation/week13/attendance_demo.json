@@ -1,0 +1,258 @@
+{
+  "checks": {
+    "model_finished": true,
+    "multiple_tools": true,
+    "no_tool_errors": true,
+    "baseline_score": true,
+    "originals_unchanged": true
+  },
+  "run": {
+    "case_id": "attendance_demo",
+    "model": "gpt-4.1-mini",
+    "run_id": "efaa3c5afc894164a4317dad679913e1",
+    "goal": "Проверь состав материалов, роли данных и таблицы. Запусти предусмотренный baseline и объясни результат.",
+    "stop_reason": "model_finished",
+    "error": null,
+    "final_validation_errors": [],
+    "report": {
+      "summary": "В материалах дела присутствуют файлы: brief.md с кейс-брифом, data_dictionary.md с описанием ролей данных, а также два CSV-файла train.csv и validation.csv с участниками и метками посещения (attended). Роли данных ясны: train.csv - обучающая выборка, validation.csv - независимая тестовая выборка, ключом выступает participant_id. Кол-во строк в train.csv - 6, в validation.csv - 4, без пропущенных значений и дубликатов ключей. Задача - предсказать класс посещения на валидации, используя наивный baseline, который выбирает большинство меток по обучению. В обучающей выборке 4 записи с attended=0 и 2 с attended=1, значит базовое предсказание - класс 0. Это дало точность Accuracy=0.75 (3 правильных из 4). Таким образом baseline успешно прошёл оценку и продемонстрировал корректность пути вычисления метрик.",
+      "result_steps": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "tool_calls": 5,
+    "revision": 0,
+    "trace": [
+      {
+        "step": 1,
+        "model_step": 1,
+        "tool": "list_materials",
+        "arguments": {
+          "case_id": "attendance_demo"
+        },
+        "result": {
+          "case_id": "attendance_demo",
+          "materials": [
+            {
+              "file": "brief.md",
+              "role": "case brief"
+            },
+            {
+              "file": "data_dictionary.md",
+              "role": "field definitions"
+            },
+            {
+              "file": "train.csv",
+              "role": "participant attachment"
+            },
+            {
+              "file": "validation.csv",
+              "role": "participant attachment"
+            }
+          ]
+        }
+      },
+      {
+        "step": 2,
+        "model_step": 2,
+        "tool": "find_evidence",
+        "arguments": {
+          "case_id": "attendance_demo",
+          "file_id": "brief.md",
+          "query": ""
+        },
+        "result": {
+          "file": "brief.md",
+          "status": "found",
+          "evidence": [
+            {
+              "file": "brief.md",
+              "line": 1,
+              "quote": "# Attendance demo — synthetic classification case"
+            },
+            {
+              "file": "brief.md",
+              "line": 3,
+              "quote": "All records are synthetic. Check that an attendance prediction can be scored."
+            },
+            {
+              "file": "brief.md",
+              "line": 4,
+              "quote": "Use train.csv to select a majority class for attended. Predict that same class for every row of validation.csv and calculate accuracy on its public labels."
+            },
+            {
+              "file": "brief.md",
+              "line": 5,
+              "quote": "Validation labels are provided for this development exercise. A future private test set is outside this package."
+            },
+            {
+              "file": "brief.md",
+              "line": 6,
+              "quote": "Submit the majority label, sample counts, number of correct predictions and accuracy. This baseline checks the evaluation path."
+            }
+          ]
+        }
+      },
+      {
+        "step": 3,
+        "model_step": 3,
+        "tool": "find_evidence",
+        "arguments": {
+          "case_id": "attendance_demo",
+          "file_id": "data_dictionary.md",
+          "query": ""
+        },
+        "result": {
+          "file": "data_dictionary.md",
+          "status": "found",
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 1,
+              "quote": "# Data roles"
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 3,
+              "quote": "train.csv is the training source. validation.csv is an independent development validation source."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 4,
+              "quote": "participant_id is a string identifier. Leading zeros are significant. Participants must be disjoint between the two files."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 5,
+              "quote": "attended is a binary label, exactly 0 or 1. Both files contain observed labels."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 6,
+              "quote": "Accuracy is correct predictions divided by validation records. Select the majority using training labels only. For equal training counts select 0."
+            }
+          ]
+        }
+      },
+      {
+        "step": 4,
+        "model_step": 4,
+        "tool": "inspect_table",
+        "arguments": {
+          "case_id": "attendance_demo",
+          "table_ids": [
+            "train.csv",
+            "validation.csv"
+          ],
+          "key": [
+            "participant_id"
+          ]
+        },
+        "result": {
+          "profiles": [
+            {
+              "file": "train.csv",
+              "version": "original",
+              "columns": [
+                "participant_id",
+                "attended"
+              ],
+              "rows": 6,
+              "missing": {
+                "participant_id": 0,
+                "attended": 0
+              },
+              "duplicate_keys": []
+            },
+            {
+              "file": "validation.csv",
+              "version": "original",
+              "columns": [
+                "participant_id",
+                "attended"
+              ],
+              "rows": 4,
+              "missing": {
+                "participant_id": 0,
+                "attended": 0
+              },
+              "duplicate_keys": []
+            }
+          ],
+          "coverage": {
+            "left_unmatched": [
+              [
+                "001"
+              ],
+              [
+                "002"
+              ],
+              [
+                "003"
+              ],
+              [
+                "004"
+              ],
+              [
+                "005"
+              ],
+              [
+                "006"
+              ]
+            ],
+            "left_unmatched_count": 6,
+            "right_unmatched_count": 4
+          },
+          "revision": 0,
+          "findings": [],
+          "findings_truncated": false,
+          "repair_scope": "bondscope declared price reconciliation only"
+        }
+      },
+      {
+        "step": 5,
+        "model_step": 5,
+        "tool": "run_baseline",
+        "arguments": {
+          "case_id": "attendance_demo",
+          "train_id": "train.csv",
+          "validation_id": "validation.csv",
+          "target": "attended",
+          "metric": "accuracy"
+        },
+        "result": {
+          "status": "measured",
+          "method": "training_majority",
+          "prediction": "0",
+          "train_records": 6,
+          "validation_records": 4,
+          "correct": 3,
+          "accuracy": 0.75,
+          "training_class_counts": {
+            "0": 4,
+            "1": 2
+          },
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 3,
+              "quote": "train.csv is the training source. validation.csv is an independent development validation source."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 6,
+              "quote": "Accuracy is correct predictions divided by validation records. Select the majority using training labels only. For equal training counts select 0."
+            }
+          ]
+        }
+      }
+    ],
+    "latest_table_check_current": true,
+    "remaining_findings": [],
+    "drafts": []
+  }
+}
