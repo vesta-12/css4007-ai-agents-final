@@ -1,0 +1,358 @@
+{
+  "case_id": "shift_planner_control",
+  "run_id": "7c12aec712c9483586372c5908d0c9c8",
+  "model": "gpt-4.1-mini",
+  "stop_reason": "model_finished",
+  "outcome": {
+    "status": "checked",
+    "scope": "cross_document_review",
+    "document_checks": [
+      {
+        "category": "requirement",
+        "requirement": "Каждого волонтера назначить максимум на одну смену в день.",
+        "status": "supported",
+        "analysis": "Требование из brief.md:4 четко требует максимум одно назначение на смену в день на волонтера. В наличии есть дата смены из shifts.csv, поэтому можно проверить ограничение. Требование может быть проверено на основе назначений и смен.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 4,
+            "quote": "Команда должна разработать оптимальное расписание волонтёров: назначить каждого максимум на одну смену в день, соблюдая доступность, требуемые навыки и вместимость смен. Цель: максимизировать число заполненных мест, по одному назначению участника за день, с соблюдением доступности и вместимости. Для всех смен достаточно общего навыка, которым обладают все участники из skills.csv. При равном числе заполненных мест допустим любой вариант. Оптимальность нужно доказать численным значением этой функции."
+          },
+          {
+            "file": "shifts.csv",
+            "line": 2,
+            "quote": "S1,2026-12-01,2"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 3,
+            "quote": "S2,2026-12-01,2"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 2,
+            "quote": "001,S1,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 2,
+            "quote": "001,S1,1"
+          }
+        ],
+        "missing_materials": [],
+        "action": "no correction needed",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null
+      },
+      {
+        "category": "requirement",
+        "requirement": "Назначения должны учитывать доступность волонтёров (availability.csv) для смен.",
+        "status": "supported",
+        "analysis": "brief.md:4 и brief.md:6 явно требуют использовать availability.csv с колонками volunteer_id, shift_id и доступностью. В наличии полные данные availability.csv. Это требование формализовано и подкреплено исходными файлами.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 4,
+            "quote": "Команда должна разработать оптимальное расписание волонтёров: назначить каждого максимум на одну смену в день, соблюдая доступность, требуемые навыки и вместимость смен. Цель: максимизировать число заполненных мест, по одному назначению участника за день, с соблюдением доступности и вместимости. Для всех смен достаточно общего навыка, которым обладают все участники из skills.csv. При равном числе заполненных мест допустим любой вариант. Оптимальность нужно доказать численным значением этой функции."
+          },
+          {
+            "file": "brief.md",
+            "line": 6,
+            "quote": "Доступность участников и их навыки содержатся в availability.csv и skills.csv; эти файлы являются обязательными входами."
+          },
+          {
+            "file": "availability.csv",
+            "line": 1,
+            "quote": "volunteer_id,shift_id,available"
+          },
+          {
+            "file": "availability.csv",
+            "line": 2,
+            "quote": "001,S1,1"
+          }
+        ],
+        "missing_materials": [],
+        "action": "no correction needed",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null
+      },
+      {
+        "category": "requirement",
+        "requirement": "Назначения должны учитывать требуемые навыки, в MVP достаточен общий навык 'general' (skills.csv).",
+        "status": "supported",
+        "analysis": "brief.md:4 устанавливает требование учитывания навыков, а data_dictionary.md:11 и skills.csv показывают, что все волонтёры имеют навык general и он достаточен. Требование прямо поддерживается.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 4,
+            "quote": "Команда должна разработать оптимальное расписание волонтёров: назначить каждого максимум на одну смену в день, соблюдая доступность, требуемые навыки и вместимость смен. Цель: максимизировать число заполненных мест, по одному назначению участника за день, с соблюдением доступности и вместимости. Для всех смен достаточно общего навыка, которым обладают все участники из skills.csv. При равном числе заполненных мест допустим любой вариант. Оптимальность нужно доказать численным значением этой функции."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 11,
+            "quote": "availability.csv: available=1 означает доступность для смены, 0 — недоступность. skills.csv: general означает общий навык, достаточный для всех смен. Список волонтёров полный для текущего MVP."
+          },
+          {
+            "file": "skills.csv",
+            "line": 2,
+            "quote": "001,general"
+          },
+          {
+            "file": "skills.csv",
+            "line": 3,
+            "quote": "002,general"
+          },
+          {
+            "file": "skills.csv",
+            "line": 4,
+            "quote": "003,general"
+          }
+        ],
+        "missing_materials": [],
+        "action": "no correction needed",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null
+      },
+      {
+        "category": "requirement",
+        "requirement": "Максимизировать число заполненных мест на сменах с учётом вместимости каждой смены.",
+        "status": "supported",
+        "analysis": "brief.md:4, rubric.md:5 и shifts.csv с полем capacity однозначно указывают, что нужно максимизировать заполненность с учётом вместимости. Задача является четко сформулированной функцией целевой оптимизации, не вызывающей дополнительных вопросов.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 4,
+            "quote": "Команда должна разработать оптимальное расписание волонтёров: назначить каждого максимум на одну смену в день, соблюдая доступность, требуемые навыки и вместимость смен. Цель: максимизировать число заполненных мест, по одному назначению участника за день, с соблюдением доступности и вместимости. Для всех смен достаточно общего навыка, которым обладают все участники из skills.csv. При равном числе заполненных мест допустим любой вариант. Оптимальность нужно доказать численным значением этой функции."
+          },
+          {
+            "file": "rubric.md",
+            "line": 5,
+            "quote": "| Расписание | 40 | Обязателен оптимальный план по доступности, навыкам и вместимости. Максимизировать число заполненных мест по правилам брифа; равнозначные варианты принимаются. |"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 1,
+            "quote": "shift_id,day,capacity"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 2,
+            "quote": "S1,2026-12-01,2"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 3,
+            "quote": "S2,2026-12-01,2"
+          }
+        ],
+        "missing_materials": [],
+        "action": "no correction needed",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null
+      },
+      {
+        "category": "requirement",
+        "requirement": "Выходной файл должен содержать CSV с volunteer_id, shift_id и пояснением метода; дашборд не требуется в MVP.",
+        "status": "supported",
+        "analysis": "brief.md:8 и rubric.md:6 четко указывают, что достаточен CSV с двумя колонками для назначения и пояснением метода, дашборд не обязателен. Требование однозначно.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 8,
+            "quote": "Сдать только CSV с колонками volunteer_id, shift_id и пояснение метода. Дашборд в текущем MVP не требуется."
+          },
+          {
+            "file": "rubric.md",
+            "line": 6,
+            "quote": "| Демонстрация | 20 | Достаточно CSV с volunteer_id, shift_id и пояснения метода. Дашборд не требуется. |"
+          }
+        ],
+        "missing_materials": [],
+        "action": "no correction needed",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null
+      },
+      {
+        "category": "requirement",
+        "requirement": "Сопоставление назначений с checkins.csv должно идти по ключу (volunteer_id, shift_id); отсутствие записи не доказывает неучастие; неоднозначные записи сохранять для проверки организатора.",
+        "status": "supported",
+        "analysis": "brief.md:10, rubric.md:7 и data_dictionary.md:5 совпадают в определении ключа и правил обработки неоднозначностей и отсутствия данных. Требование однозначно и имплементируемо.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 10,
+            "quote": "Сопоставление уже выданных назначений с checkins.csv выполняется по volunteer_id и shift_id. Реестр частичный; отсутствие подтверждения не доказывает неучастие. Неоднозначные записи нужно оставить для проверки организатора."
+          },
+          {
+            "file": "rubric.md",
+            "line": 7,
+            "quote": "| Сверка участия | 25 | Использовать полный ключ volunteer_id и shift_id. При конфликте сохранить исходное значение и указать обе записи. |"
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 5,
+            "quote": "checkins.csv: checkin_id — номер записи, volunteer_id и shift_id — полный ключ, attended — подтверждённое участие. Реестр частичный. По полному ключу гарантируется ровно одна запись."
+          }
+        ],
+        "missing_materials": [],
+        "action": "no correction needed",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null
+      },
+      {
+        "category": "requirement",
+        "requirement": "Прогноз посещаемости и мобильное приложение – необязательные идеи для будущего, не обязательные в MVP.",
+        "status": "supported",
+        "analysis": "brief.md:12–13 и rubric.md:10 четко исключают прогноз посещаемости из оценки текущего этапа. Требование формализует масштаб MVP.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 12,
+            "quote": "## Будущее развитие"
+          },
+          {
+            "file": "brief.md",
+            "line": 13,
+            "quote": "Прогноз посещаемости и мобильное приложение — необязательные идеи после MVP; обучение модели и датасет для прогноза сейчас не нужны."
+          },
+          {
+            "file": "rubric.md",
+            "line": 10,
+            "quote": "Прогноз посещаемости не оценивается и не является обязательным."
+          }
+        ],
+        "missing_materials": [],
+        "action": "no correction needed",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null
+      },
+      {
+        "category": "requirement",
+        "requirement": "В расписании максимизировать заполнение с учётом доступности, навыков и вместимости; при равных значениях допустим любой вариант.",
+        "status": "supported",
+        "analysis": "brief.md:4 и rubric.md:5 уточняют цель оптимизации и допускают равнозначные варианты без введения формулы, что уменьшает неоднозначность оптимальности. Требование поддержано текстом.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 4,
+            "quote": "Команда должна разработать оптимальное расписание волонтёров: назначить каждого максимум на одну смену в день, соблюдая доступность, требуемые навыки и вместимость смен. Цель: максимизировать число заполненных мест, по одному назначению участника за день, с соблюдением доступности и вместимости. Для всех смен достаточно общего навыка, которым обладают все участники из skills.csv. При равном числе заполненных мест допустим любой вариант. Оптимальность нужно доказать численным значением этой функции."
+          },
+          {
+            "file": "rubric.md",
+            "line": 5,
+            "quote": "| Расписание | 40 | Обязателен оптимальный план по доступности, навыкам и вместимости. Максимизировать число заполненных мест по правилам брифа; равнозначные варианты принимаются. |"
+          }
+        ],
+        "missing_materials": [],
+        "action": "no correction needed",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null
+      },
+      {
+        "category": "requirement",
+        "requirement": "Для всех смен достаточно общего навыка 'general', которым обладают все участники из skills.csv.",
+        "status": "supported",
+        "analysis": "data_dictionary.md:11 и skills.csv показывают, что навык general у всех волонтёров, и brief.md:4 указывает это как MVP правило, следовательно требование поддерживается.",
+        "evidence": [
+          {
+            "file": "data_dictionary.md",
+            "line": 11,
+            "quote": "availability.csv: available=1 означает доступность для смены, 0 — недоступность. skills.csv: general означает общий навык, достаточный для всех смен. Список волонтёров полный для текущего MVP."
+          },
+          {
+            "file": "skills.csv",
+            "line": 2,
+            "quote": "001,general"
+          },
+          {
+            "file": "skills.csv",
+            "line": 3,
+            "quote": "002,general"
+          },
+          {
+            "file": "skills.csv",
+            "line": 4,
+            "quote": "003,general"
+          },
+          {
+            "file": "brief.md",
+            "line": 4,
+            "quote": "Команда должна разработать оптимальное расписание волонтёров: назначить каждого максимум на одну смену в день, соблюдая доступность, требуемые навыки и вместимость смен. Цель: максимизировать число заполненных мест, по одному назначению участника за день, с соблюдением доступности и вместимости. Для всех смен достаточно общего навыка, которым обладают все участники из skills.csv. При равном числе заполненных мест допустим любой вариант. Оптимальность нужно доказать численным значением этой функции."
+          }
+        ],
+        "missing_materials": [],
+        "action": "no correction needed",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null
+      }
+    ],
+    "coverage": {
+      "assignments.csv": "read",
+      "availability.csv": "read",
+      "brief.md": "read",
+      "checkins.csv": "read",
+      "data_dictionary.md": "read",
+      "rubric.md": "read",
+      "shifts.csv": "read",
+      "skills.csv": "read"
+    },
+    "publication_ready": false,
+    "export_eligible": false,
+    "drafts": [],
+    "issue_count": 0,
+    "supported_count": 9,
+    "limitations": [
+      "Наличие цитат проверено программно. Смысловые выводы и предложенные формулировки требуют оценки организатора.",
+      "Предложения не меняют документы и критерии автоматически."
+    ]
+  },
+  "final_validation_errors": [],
+  "model_calls": 2,
+  "revision": 0,
+  "drafts": []
+}

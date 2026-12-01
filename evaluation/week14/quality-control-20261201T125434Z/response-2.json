@@ -1,0 +1,42 @@
+{
+  "id": "chatcmpl-EqHg0vOmb9h0UhU5e171PmSrEFh9O",
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "logprobs": null,
+      "message": {
+        "content": "{\"decisions\":{\"C000\":{\"analysis_verdict\":\"revise\",\"action_ok\":false,\"wording_ok\":false,\"reason\":\"Несоответствие в описании поля обосновано: словарь называет attended «подтверждённым участием», но отдельно определяет 0 как подтверждённое неучастие, и в checkins есть такая запись. Однако ни действие, ни предлагаемая замена не обоснованы в части утверждения, что именно 1 означает участие и что для checkins нормативно заданы оба значения 0 и 1: в предоставленных фрагментах это соответствие для checkins прямо не задано. Безопасная правка должна как минимум добавить, что 0 означает подтверждённое неучастие, не приписывая 1 неподтверждённую семантику.\",\"evidence\":[\"data_dictionary.md:5\",\"data_dictionary.md:9\",\"checkins.csv:4\"]},\"C001\":{\"analysis_verdict\":\"supported\",\"action_ok\":true,\"wording_ok\":true,\"reason\":\"Кандидат корректно фиксирует неустранённую неоднозначность. Для одной пары полный ключ совпадает, но attended в assignments неизвестен, а в checkins равен 1. Словарь определяет пустое значение как неизвестное, тогда как критерий предписывает действия лишь «при конфликте» и не определяет ни то, является ли такая пара конфликтом, ни источник «исходного значения». Вопрос сформулирован условно и не утверждает, что конфликт или приоритет уже установлены. Предлагаемая мера требует решения организатора, а не выдумывает правило.\",\"evidence\":[\"assignments.csv:3\",\"checkins.csv:3\",\"data_dictionary.md:3\",\"rubric.md:7\"]}}}",
+        "refusal": null,
+        "role": "assistant",
+        "annotations": [],
+        "audio": null,
+        "function_call": null,
+        "tool_calls": null
+      }
+    }
+  ],
+  "created": 1796129712,
+  "model": "gpt-5.6-terra",
+  "object": "chat.completion",
+  "moderation": null,
+  "service_tier": "default",
+  "system_fingerprint": null,
+  "usage": {
+    "completion_tokens": 776,
+    "prompt_tokens": 2458,
+    "total_tokens": 3234,
+    "completion_tokens_details": {
+      "accepted_prediction_tokens": 0,
+      "audio_tokens": 0,
+      "reasoning_tokens": 384,
+      "rejected_prediction_tokens": 0
+    },
+    "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 2455,
+      "cached_tokens": 0
+    }
+  },
+  "requested_model": "gpt-5.6-terra"
+}

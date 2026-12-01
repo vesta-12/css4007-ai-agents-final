@@ -1,0 +1,25 @@
+{
+  "case_id": "shift_planner_control",
+  "seconds": 59.95,
+  "issues": 2,
+  "status": "needs_input",
+  "unresolved": 0,
+  "usage_by_model": {
+    "gpt-5.6-terra": {
+      "input_tokens": 7706,
+      "cached_input_tokens": 0,
+      "cache_write_tokens": 7694,
+      "output_tokens": 4058,
+      "reasoning_tokens": 2634,
+      "estimated_usd": 0.067955,
+      "responses_without_usage": 0,
+      "pricing_basis": "Standard text rates checked 2026-12-01; cache writes 1.25x; reasoning already included in output. Estimate, not invoice; excludes unreported failed requests."
+    }
+  },
+  "component_hashes": {
+    "document_quality.py": "813da0a0009987a4c94831e1933676991ca37d46b27d3c66969ae9177f59c47b",
+    "evidence_audit.py": "180fce7263a5fd7be7592025175a67e12a13cf85ef0a19fb863708e14039d9ff",
+    "document_review_direct.py": "6764cbffa5a986d691dab8fc551f74cdeda9a0009b9c9e1bfdeadb054ceb4e49",
+    "model_config.py": "ae7e1e274fdaa3f6bd4e77b4e857fdd3d3a74f8ef8981225456d79d3402c20e2"
+  }
+}

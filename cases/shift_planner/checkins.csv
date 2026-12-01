@@ -1,0 +1,5 @@
+checkin_id,volunteer_id,shift_id,attended
+C1,001,S1,1
+C2,002,S1,1
+C3,002,S1,0
+C4,003,S2,0

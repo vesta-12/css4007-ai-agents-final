@@ -1,0 +1,42 @@
+{
+  "id": "chatcmpl-EqHiUvSvGWyvqHeD56BrpFb8AgHpC",
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "logprobs": null,
+      "message": {
+        "content": "{\"decisions\":{\"C000\":{\"analysis_verdict\":\"supported\",\"action_ok\":true,\"wording_ok\":true,\"reason\":\"Требование корректно опирается на бриф: оптимизируется число заполненных мест при ограничениях доступности, вместимости и не более одной смены в день; общий навык достаточен для всех смен. shifts.csv документирован именно как источник дат и вместимости, поэтому его использование не противоречит тому, что availability.csv и skills.csv названы обязательными входами.\",\"evidence\":[\"brief.md:4\",\"brief.md:6\",\"data_dictionary.md:7\",\"data_dictionary.md:11\"]},\"C001\":{\"analysis_verdict\":\"revise\",\"action_ok\":false,\"wording_ok\":false,\"reason\":\"Факты о пустом attended и подтверждённом check-in приведены верно, но из них не следует, что организатор обязан заранее установить автоматическое правило или что критерий оценивания должен однозначно разрешать такой случай. Бриф прямо предписывает оставлять неоднозначные записи для проверки организатора. Следовательно, неизвестное исходное значение и подтверждение из частичного реестра могут быть отражены как неразрешённый случай; требование добавить обязательное правило и формулировка «Организатор должен указать» необоснованно превращают допустимую передачу на проверку организатору в дефект. Условный вопрос о трактовке записи сам по себе допустим, но анализ и предложенное действие следует смягчить до вопроса, не требующего изменения правил.\",\"evidence\":[\"assignments.csv:3\",\"checkins.csv:3\",\"data_dictionary.md:3\",\"data_dictionary.md:5\",\"brief.md:10\",\"rubric.md:7\",\"rubric.md:8\"]}}}",
+        "refusal": null,
+        "role": "assistant",
+        "annotations": [],
+        "audio": null,
+        "function_call": null,
+        "tool_calls": null
+      }
+    }
+  ],
+  "created": 1796129866,
+  "model": "gpt-5.6-terra",
+  "object": "chat.completion",
+  "moderation": null,
+  "service_tier": "default",
+  "system_fingerprint": null,
+  "usage": {
+    "completion_tokens": 679,
+    "prompt_tokens": 3717,
+    "total_tokens": 4396,
+    "completion_tokens_details": {
+      "accepted_prediction_tokens": 0,
+      "audio_tokens": 0,
+      "reasoning_tokens": 290,
+      "rejected_prediction_tokens": 0
+    },
+    "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 3714,
+      "cached_tokens": 0
+    }
+  },
+  "requested_model": "gpt-5.6-terra"
+}

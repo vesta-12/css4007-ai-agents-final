@@ -1,0 +1,42 @@
+{
+  "id": "chatcmpl-EqHgBUIUPz9jbdaanL5HpopS0rCpp",
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "logprobs": null,
+      "message": {
+        "content": "{\"checks\":[{\"category\":\"requirement\",\"requirement\":\"Семантика поля checkins.csv.attended должна непротиворечиво описывать как подтверждённое участие, так и подтверждённое неучастие.\",\"status\":\"contradiction\",\"analysis\":\"Описание attended как «подтверждённого участия» не охватывает указанную в словаре семантику значения 0 — «подтверждённое неучастие». Наличие записи с 0 в checkins.csv подтверждает применимость этой семантики к реестру. Соответствие значения 1 подтверждённому участию в видимых фрагментах прямо не определено.\",\"evidence\":[\"data_dictionary.md:5\",\"data_dictionary.md:9\",\"checkins.csv:4\"],\"missing_materials\":[],\"action\":\"Исправить описание attended в data_dictionary.md, чтобы оно явно включало семантику 0 как подтверждённого неучастия, не добавляя неподтверждённого соответствия для значения 1.\",\"question\":\"\",\"proposed_wording\":\"\",\"target_file\":\"data_dictionary.md\"}],\"unique_constraints\":[]}",
+        "refusal": null,
+        "role": "assistant",
+        "annotations": [],
+        "audio": null,
+        "function_call": null,
+        "tool_calls": null
+      }
+    }
+  ],
+  "created": 1796129723,
+  "model": "gpt-5.6-terra",
+  "object": "chat.completion",
+  "moderation": null,
+  "service_tier": "default",
+  "system_fingerprint": null,
+  "usage": {
+    "completion_tokens": 377,
+    "prompt_tokens": 1730,
+    "total_tokens": 2107,
+    "completion_tokens_details": {
+      "accepted_prediction_tokens": 0,
+      "audio_tokens": 0,
+      "reasoning_tokens": 124,
+      "rejected_prediction_tokens": 0
+    },
+    "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 1727,
+      "cached_tokens": 0
+    }
+  },
+  "requested_model": "gpt-5.6-terra"
+}

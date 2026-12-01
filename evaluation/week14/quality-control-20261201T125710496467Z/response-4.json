@@ -1,0 +1,42 @@
+{
+  "id": "chatcmpl-EqHilwzd3KLzkdy4Ng9lDFwcAMgNt",
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "logprobs": null,
+      "message": {
+        "content": "{\"decisions\":{\"C000\":{\"analysis_verdict\":\"supported\",\"action_ok\":true,\"wording_ok\":true,\"reason\":\"У пары 002/S1 в assignments.csv пустое значение attended, которое словарь прямо определяет как неизвестное, а в checkins.csv имеется единственная по полному ключу запись со значением 1, обозначающим подтверждённое участие. Однако источники не устанавливают, что такой check-in автоматически заменяет неизвестное значение, и не определяют его однозначно как «конфликт». Бриф предписывает оставлять неоднозначные записи организатору, а критерий воспроизводимости требует фиксировать вопросы при недостаточности данных. Поэтому вывод о том, что автоматическое правило не является документально обязательным и допустим условный вопрос организатору, обоснован.\",\"evidence\":[\"assignments.csv:3\",\"checkins.csv:3\",\"data_dictionary.md:3\",\"data_dictionary.md:5\",\"brief.md:10\",\"rubric.md:7\",\"rubric.md:8\"]}}}",
+        "refusal": null,
+        "role": "assistant",
+        "annotations": [],
+        "audio": null,
+        "function_call": null,
+        "tool_calls": null
+      }
+    }
+  ],
+  "created": 1796129883,
+  "model": "gpt-5.6-terra",
+  "object": "chat.completion",
+  "moderation": null,
+  "service_tier": "default",
+  "system_fingerprint": null,
+  "usage": {
+    "completion_tokens": 351,
+    "prompt_tokens": 2584,
+    "total_tokens": 2935,
+    "completion_tokens_details": {
+      "accepted_prediction_tokens": 0,
+      "audio_tokens": 0,
+      "reasoning_tokens": 119,
+      "rejected_prediction_tokens": 0
+    },
+    "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 2581,
+      "cached_tokens": 0
+    }
+  },
+  "requested_model": "gpt-5.6-terra"
+}

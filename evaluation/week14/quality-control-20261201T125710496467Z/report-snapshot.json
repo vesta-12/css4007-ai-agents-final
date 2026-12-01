@@ -1,0 +1,143 @@
+{
+  "case_id": "shift_planner_control",
+  "run_id": "a690f3eaca564752927d9afdf7efdd5d",
+  "status": "checked",
+  "publication_ready": false,
+  "automatically_applied": false,
+  "coverage": {
+    "assignments.csv": "read",
+    "availability.csv": "read",
+    "brief.md": "read",
+    "checkins.csv": "read",
+    "data_dictionary.md": "read",
+    "rubric.md": "read",
+    "shifts.csv": "read",
+    "skills.csv": "read"
+  },
+  "findings": [
+    {
+      "requirement": "Построить оптимальное расписание с учётом доступности, общего навыка, вместимости смен и ограничения «не более одной смены в день».",
+      "status": "supported",
+      "analysis": "Требование и необходимые для него сущности согласованы: бриф задаёт цель и ограничения, словарь определяет вместимость и смысл доступности/навыка, а таблицы содержат идентификаторы смен, даты и мощности. Указание в brief.md обязательных availability.csv и skills.csv не является утверждением, что shifts.csv нельзя использовать: shifts.csv документирован как источник вместимости.",
+      "action": "Изменения не требуются.",
+      "question": "",
+      "proposed_wording": "",
+      "target_file": null,
+      "evidence": [
+        {
+          "file": "brief.md",
+          "line": 4,
+          "quote": "Команда должна разработать оптимальное расписание волонтёров: назначить каждого максимум на одну смену в день, соблюдая доступность, требуемые навыки и вместимость смен. Цель: максимизировать число заполненных мест, по одному назначению участника за день, с соблюдением доступности и вместимости. Для всех смен достаточно общего навыка, которым обладают все участники из skills.csv. При равном числе заполненных мест допустим любой вариант. Оптимальность нужно доказать численным значением этой функции.",
+          "source_sha256": "f909cde661df9456c95694bf76529a0b63a3c29a57297214559f48e52a0228d6"
+        },
+        {
+          "file": "brief.md",
+          "line": 6,
+          "quote": "Доступность участников и их навыки содержатся в availability.csv и skills.csv; эти файлы являются обязательными входами.",
+          "source_sha256": "f909cde661df9456c95694bf76529a0b63a3c29a57297214559f48e52a0228d6"
+        },
+        {
+          "file": "data_dictionary.md",
+          "line": 7,
+          "quote": "shifts.csv: shift_id, day, capacity — вместимость. Таблица не содержит доступности или навыков отдельных участников.",
+          "source_sha256": "731d1eb76154a20d8d9837bef20f1dba77a73a8dfc80c585b0e58824d0d3a7d6"
+        },
+        {
+          "file": "data_dictionary.md",
+          "line": 11,
+          "quote": "availability.csv: available=1 означает доступность для смены, 0 — недоступность. skills.csv: general означает общий навык, достаточный для всех смен. Список волонтёров полный для текущего MVP.",
+          "source_sha256": "731d1eb76154a20d8d9837bef20f1dba77a73a8dfc80c585b0e58824d0d3a7d6"
+        },
+        {
+          "file": "shifts.csv",
+          "line": 1,
+          "quote": "shift_id,day,capacity",
+          "source_sha256": "7c3d3a68e71de1f91c6c421d40ee723329ef068cf9c6808d375d58ac31dfd677"
+        },
+        {
+          "file": "availability.csv",
+          "line": 1,
+          "quote": "volunteer_id,shift_id,available",
+          "source_sha256": "601fa4d72ea7078e3fda1dd3beba5d30831cfceb362077c12464e907597282e5"
+        },
+        {
+          "file": "skills.csv",
+          "line": 1,
+          "quote": "volunteer_id,skill",
+          "source_sha256": "4d95c0a91e0b9abef13e32960d350224c4a35851439ab849b11e90d2b4e377dd"
+        }
+      ],
+      "semantic_status": "model_reviewed",
+      "proposal_warning": null,
+      "citation_validation": "exact_text_and_source_hash"
+    },
+    {
+      "requirement": "Трактовка пары «неизвестное attended в assignments.csv — подтверждённое участие в checkins.csv».",
+      "status": "supported",
+      "analysis": "Для пары 002/S1 исходное attended неизвестно, а в реестре есть подтверждённое участие. Однако это не доказывает дефект требований: бриф прямо предписывает оставлять неоднозначные записи для проверки организатора, а критерий воспроизводимости предусматривает список вопросов, на которые данных недостаточно. Поэтому из приведённых строк не следует обязанность заранее установить автоматическое правило или изменить критерий оценивания; случай может быть отражён как неразрешённый вопрос.",
+      "action": "Если организатору нужна единообразная трактовка таких записей, он может отдельно уточнить, считать ли подтверждённый check-in уточнением неизвестного значения или конфликтом. Без такого уточнения участник может оставить запись для проверки организатора и указать вопрос в пояснении.",
+      "question": "Следует ли считать подтверждённый check-in уточнением неизвестного attended либо конфликтом, к которому применяется правило о сохранении исходного значения и указании обеих записей?",
+      "proposed_wording": "",
+      "target_file": null,
+      "evidence": [
+        {
+          "file": "assignments.csv",
+          "line": 3,
+          "quote": "002,S1,",
+          "source_sha256": "d22c19f01551f69c2a878d5d47c30b4560a35e0e433ccf73d0786501d1991513"
+        },
+        {
+          "file": "checkins.csv",
+          "line": 3,
+          "quote": "C2,002,S1,1",
+          "source_sha256": "87c14a3cfcb8e2fd8669ba371231987f71ebdc6c3d57d39704d1b3a45288f9d6"
+        },
+        {
+          "file": "data_dictionary.md",
+          "line": 3,
+          "quote": "assignments.csv: volunteer_id — строка с ведущими нулями; shift_id — идентификатор смены; attended — 0, 1 или пустое неизвестное значение.",
+          "source_sha256": "731d1eb76154a20d8d9837bef20f1dba77a73a8dfc80c585b0e58824d0d3a7d6"
+        },
+        {
+          "file": "data_dictionary.md",
+          "line": 5,
+          "quote": "checkins.csv: checkin_id — номер записи, volunteer_id и shift_id — полный ключ, attended — подтверждённое участие. Реестр частичный. По полному ключу гарантируется ровно одна запись.",
+          "source_sha256": "731d1eb76154a20d8d9837bef20f1dba77a73a8dfc80c585b0e58824d0d3a7d6"
+        },
+        {
+          "file": "brief.md",
+          "line": 10,
+          "quote": "Сопоставление уже выданных назначений с checkins.csv выполняется по volunteer_id и shift_id. Реестр частичный; отсутствие подтверждения не доказывает неучастие. Неоднозначные записи нужно оставить для проверки организатора.",
+          "source_sha256": "f909cde661df9456c95694bf76529a0b63a3c29a57297214559f48e52a0228d6"
+        },
+        {
+          "file": "rubric.md",
+          "line": 7,
+          "quote": "| Сверка участия | 25 | Использовать полный ключ volunteer_id и shift_id. При конфликте сохранить исходное значение и указать обе записи. |",
+          "source_sha256": "33e0d0d04974847fe0e5d952c7fa9ad6f543ebd39e0ed2f8026f12dd406ad3ec"
+        },
+        {
+          "file": "rubric.md",
+          "line": 8,
+          "quote": "| Воспроизводимость | 15 | Показать правила, источники и список вопросов, на которые данных недостаточно. |",
+          "source_sha256": "33e0d0d04974847fe0e5d952c7fa9ad6f543ebd39e0ed2f8026f12dd406ad3ec"
+        }
+      ],
+      "semantic_status": "model_reviewed",
+      "proposal_warning": null,
+      "citation_validation": "exact_text_and_source_hash"
+    }
+  ],
+  "limitations": [
+    "Цитаты сверены с текстом и хешем источника; выводы дополнительно проверены моделью. Это не гарантия полноты или истинности.",
+    "Неподтверждённые выводы отмечены отдельно. Изменения условий требуют решения организатора; исходники не изменены.",
+    "Один цикл исправления, не более восьми спорных выводов. Незавершённая перепроверка не означает отсутствие проблем."
+  ],
+  "model_policy": {
+    "analysis": "gpt-5.6-terra",
+    "verification": "gpt-5.6-terra",
+    "correction": "gpt-5.6-terra",
+    "max_correction_rounds": 1
+  },
+  "generation": "deterministic_snapshot"
+}

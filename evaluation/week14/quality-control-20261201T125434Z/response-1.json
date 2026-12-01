@@ -1,0 +1,42 @@
+{
+  "id": "chatcmpl-EqHfTuwLz7gTJY3El6aA71N7amcvM",
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "logprobs": null,
+      "message": {
+        "content": "{\"checks\":[{\"category\":\"requirement\",\"requirement\":\"Семантика поля checkins.csv.attended должна непротиворечиво описывать как подтверждённое участие, так и подтверждённое неучастие.\",\"status\":\"contradiction\",\"analysis\":\"Словарь называет attended «подтверждённым участием», однако отдельно устанавливает, что значение 0 означает подтверждённое неучастие; в реестре действительно присутствует запись с attended=0. Формулировка поля должна описывать подтверждённый статус посещения, а не только участие.\",\"evidence\":[\"data_dictionary.md:5\",\"data_dictionary.md:9\",\"checkins.csv:4\"],\"missing_materials\":[],\"action\":\"Исправить описание поля attended для checkins.csv так, чтобы оно охватывало оба нормативных значения 0 и 1.\",\"question\":\"\",\"proposed_wording\":\"checkins.csv: checkin_id — номер записи; volunteer_id и shift_id — полный ключ; attended — подтверждённый статус посещения: 1 означает участие, 0 — подтверждённое неучастие. Реестр частичный. По полному ключу гарантируется ровно одна запись.\",\"target_file\":\"data_dictionary.md\"},{\"category\":\"requirement\",\"requirement\":\"Правило сверки должно однозначно определять обработку различий между assignments.csv и checkins.csv.\",\"status\":\"ambiguous\",\"analysis\":\"В данных есть пара 002/S1, где в assignments.csv статус неизвестен (пустое значение), а в checkins.csv указан 1. Словарь определяет пустое значение как неизвестное, но критерий требует при «конфликте» сохранять «исходное значение» и указывать обе записи. Не определено, считается ли неизвестное значение конфликтом с подтверждённым статусом и какой источник является «исходным». Это может привести к разной интерпретации и оценке раздела сверки.\",\"evidence\":[\"assignments.csv:3\",\"checkins.csv:3\",\"data_dictionary.md:3\",\"rubric.md:7\"],\"missing_materials\":[],\"action\":\"Явно определить, является ли пустой attended в assignments.csv конфликтом с подтверждённым checkin, и при конфликте назвать источник, значение которого сохраняется как исходное.\",\"question\":\"Следует ли для пары с неизвестным attended в assignments.csv и подтверждённым attended в checkins.csv считать запись сверенной без конфликта, и какой файл имеет приоритет при настоящем несовпадении 0 и 1?\",\"proposed_wording\":\"\",\"target_file\":null}],\"unique_constraints\":[{\"file\":\"checkins.csv\",\"columns\":[\"volunteer_id\",\"shift_id\"],\"evidence\":[\"data_dictionary.md:5\"]}]}",
+        "refusal": null,
+        "role": "assistant",
+        "annotations": [],
+        "audio": null,
+        "function_call": null,
+        "tool_calls": null
+      }
+    }
+  ],
+  "created": 1796129679,
+  "model": "gpt-5.6-terra",
+  "object": "chat.completion",
+  "moderation": null,
+  "service_tier": "default",
+  "system_fingerprint": null,
+  "usage": {
+    "completion_tokens": 2474,
+    "prompt_tokens": 2085,
+    "total_tokens": 4559,
+    "completion_tokens_details": {
+      "accepted_prediction_tokens": 0,
+      "audio_tokens": 0,
+      "reasoning_tokens": 1861,
+      "rejected_prediction_tokens": 0
+    },
+    "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 2082,
+      "cached_tokens": 0
+    }
+  },
+  "requested_model": "gpt-5.6-terra"
+}

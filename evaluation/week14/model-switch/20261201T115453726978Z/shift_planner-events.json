@@ -1,0 +1,32 @@
+[
+  {
+    "stage": "reading",
+    "revision": 0,
+    "elapsed_seconds": 0.0
+  },
+  {
+    "stage": "requirements",
+    "revision": 0,
+    "elapsed_seconds": 0.0
+  },
+  {
+    "stage": "examples",
+    "revision": 0,
+    "elapsed_seconds": 34.35
+  },
+  {
+    "stage": "consistency",
+    "revision": 0,
+    "elapsed_seconds": 56.91
+  },
+  {
+    "stage": "adjudicating",
+    "revision": 0,
+    "elapsed_seconds": 81.14
+  },
+  {
+    "stage": "finished",
+    "revision": 0,
+    "elapsed_seconds": 101.99
+  }
+]

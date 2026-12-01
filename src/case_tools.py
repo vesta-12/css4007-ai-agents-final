@@ -17,12 +17,7 @@ MAX_BYTES = 512_000
 MAX_ROWS = 5000
 MAX_FINDINGS = 60
 REPAIR_RULES = ("trim_key", "fill_from_register")
-# Author-maintained policy. These exact participant instructions authorize the rules.
-BOND_POLICY = {
-    "trim_key": "Одна строка на пару bond_id и trade_date. bond_id — строковый идентификатор. Начальные и конечные пробелы в коде незначимы. После их удаления пара должна оставаться уникальной. Регистр и внутренние символы значимы.",
-    "authority": "Реестр является первичным источником для last_trade_price. Выгрузка содержит не более одной записи на бумагу и дату — последнюю подтверждённую сделку по этой паре, вошедшую в выборку. Покрытие рынка неполное.",
-    "fill_from_register": "trade_id — уникальный номер записи. bond_id и trade_date задают полный ключ сопоставления. trade_price — фактическая цена указанной сделки. Цену можно перенести в сводку при единственном совпадении по полному ключу. Котировка и запись за другую дату не подтверждают цену сделки за выбранный день.",
-}
+from case_profiles import reconciliation_profile
 
 
 def fingerprint(raw):
@@ -65,6 +60,7 @@ def index_rows(table, key):
 class CaseRun:
     def __init__(self, case_id):
         self.case_id = case_id
+        self.profile = reconciliation_profile(case_id)
         self.materials = bondscope.list_materials(case_id)
         self.folder = bondscope.ROOT / "cases" / case_id
         self.run_id = uuid.uuid4().hex
@@ -90,7 +86,11 @@ class CaseRun:
 
     def list_materials(self):
         self.check_sources()
-        return {"case_id": self.case_id, "materials": self.materials}
+        return {"case_id": self.case_id, "materials": self.materials,
+                "reconciliation": ({k: self.profile[k] for k in
+                    ("target", "source", "key", "trim_column", "target_value", "source_value", "policy_file")}
+                    if self.profile else None),
+                "repair_scope": "configured_reconciliation" if self.profile else "inspection_only"}
 
     def find_evidence(self, file_id, query):
         self.check_sources()
@@ -104,16 +104,19 @@ class CaseRun:
         return read_table(self.raw[name])
 
     def policy_evidence(self, rule):
-        text = self.raw.get("data_dictionary.md", b"").decode("utf-8-sig")
-        required = [BOND_POLICY[rule]]
+        if not self.profile:
+            return []
+        file_id = self.profile["policy_file"]
+        text = self.raw.get(file_id, b"").decode("utf-8-sig")
+        required = [self.profile["policy"][rule]]
         if rule == "fill_from_register":
-            required.append(BOND_POLICY["authority"])
+            required.append(self.profile["policy"]["authority"])
         passages = []
         for quote in required:
             matches = [n for n, line in enumerate(text.splitlines(), 1) if line == quote]
             if len(matches) != 1:
                 return []
-            passages.append({"file": "data_dictionary.md", "line": matches[0], "quote": quote})
+            passages.append({"file": file_id, "line": matches[0], "quote": quote})
         return passages
 
     def inspect_table(self, table_ids, key):
@@ -140,10 +143,11 @@ class CaseRun:
                 "right_unmatched_count": sum(k not in left for k in right),
             }
         found = []
-        if (self.case_id == "bondscope"
-                and set(tables) == {"daily_summary.csv", "trade_register.csv"}
-                and key == ["bond_id", "trade_date"]):
-            found = self.bond_findings(tables)
+        reconciliation_checked = bool(self.profile and
+            set(tables) == {self.profile["target"], self.profile["source"]}
+            and key == self.profile["key"])
+        if reconciliation_checked:
+            found = self.reconciliation_findings(tables)
         public = []
         for finding in found[:MAX_FINDINGS]:
             identity = json.dumps([self.revision, finding], ensure_ascii=False, sort_keys=True).encode()
@@ -152,48 +156,65 @@ class CaseRun:
             public.append(dict(finding, finding_id=finding_id, applied=False))
         return {"profiles": profiles, "coverage": coverage, "revision": self.revision,
                 "findings": public, "findings_truncated": len(found) > MAX_FINDINGS,
-                "repair_scope": "bondscope declared price reconciliation only"}
+                "reconciliation_checked": reconciliation_checked,
+                "repair_scope": "configured_reconciliation" if self.profile else "inspection_only"}
 
-    def bond_findings(self, tables):
-        summary, register = tables["daily_summary.csv"], tables["trade_register.csv"]
-        needed = {"bond_id", "trade_date", "last_trade_price"}
-        if not needed.issubset(summary["header"]) or not {
-                "bond_id", "trade_date", "trade_id", "trade_price"}.issubset(register["header"]):
+    def reconciliation_findings(self, tables):
+        p = self.profile
+        summary, register = tables[p["target"]], tables[p["source"]]
+        key, trim = p["key"], p["trim_column"]
+        target_value, source_value = p["target_value"], p["source_value"]
+        if not (set(key) | {target_value}).issubset(summary["header"]) or not (
+                set(key) | {source_value, p["source_id"]}).issubset(register["header"]):
             raise ValueError("Required reconciliation columns are missing")
-        key = ["bond_id", "trade_date"]
         source_index = index_rows(register, key)
-        normalized_keys = Counter((r["bond_id"].strip(), r["trade_date"]) for r in summary["rows"])
+        normalized_keys = Counter(tuple(r[k].strip() if k == trim else r[k] for k in key)
+                                  for r in summary["rows"])
         target_index = index_rows(summary, key)
         findings = []
         for index, row in enumerate(summary["rows"]):
-            clean_key = (row["bond_id"].strip(), row["trade_date"])
+            clean_key = tuple(row[k].strip() if k == trim else row[k] for k in key)
             key_value = tuple(row[k] for k in key)
-            base = {"file": "daily_summary.csv", "row": index, "line": summary["lines"][index],
+            base = {"file": p["target"], "row": index, "line": summary["lines"][index],
                     "key": dict(zip(key, key_value))}
             matches = source_index.get(key_value, [])
-            if row["bond_id"] != clean_key[0]:
+            if row[trim] != row[trim].strip():
                 refs = self.policy_evidence("trim_key")
-                allowed = (bool(refs) and bool(clean_key[0]) and normalized_keys[clean_key] == 1
+                allowed = (bool(refs) and all(clean_key) and normalized_keys[clean_key] == 1
                            and len(source_index.get(clean_key, [])) == 1)
-                findings.append(dict(base, column="bond_id", before=row["bond_id"], after=clean_key[0],
-                                     rule="trim_key", repairable=allowed, evidence=refs,
+                findings.append(dict(base, column=trim, before=row[trim], after=row[trim].strip(),
+                                     rule="trim_key", repairable=bool(allowed), evidence=refs,
                                      reason="surrounding_whitespace" if allowed else "trim_blocked_by_policy_or_key_ambiguity"))
             if len(matches) > 1:
-                findings.append(dict(base, rule=None, repairable=False, reason="ambiguous_source_key"))
+                findings.append(dict(base, rule=None, repairable=False, reason="ambiguous_source_key",
+                                     evidence=[], source_rows=[{
+                                         "file": p["source"], "line": register["lines"][i],
+                                         "values": register["rows"][i]} for i in matches]))
                 continue
-            if row["last_trade_price"] == "":
+            value = register["rows"][matches[0]][source_value] if len(matches) == 1 else ""
+            if row[target_value] == "":
                 refs = self.policy_evidence("fill_from_register")
-                price = register["rows"][matches[0]]["trade_price"] if len(matches) == 1 else ""
-                allowed = bool(price and refs) and len(target_index[key_value]) == 1 and all(key_value)
-                finding = dict(base, column="last_trade_price", before="", after=price or None,
+                valid_value = bool(value) and (p["allowed_values"] is None or value in p["allowed_values"])
+                allowed = valid_value and bool(refs) and len(target_index[key_value]) == 1 and all(key_value)
+                finding = dict(base, column=target_value, before="", after=value or None,
                                rule="fill_from_register", repairable=bool(allowed), evidence=refs,
-                               reason="authoritative_match" if allowed else "missing_or_ambiguous_confirmation")
+                               reason=("authoritative_match" if allowed else
+                                       "incomplete_target_key" if not all(key_value) else
+                                       "blocked_by_key_normalization" if row[trim] != row[trim].strip() else
+                                       "duplicate_target_key" if len(target_index[key_value]) > 1 else
+                                       "missing_authority" if not refs else
+                                       "invalid_source_value" if value and not valid_value else
+                                       "missing_or_ambiguous_confirmation"))
                 if matches:
-                    finding["source"] = {"file": "trade_register.csv", "line": register["lines"][matches[0]],
-                                         "column": "trade_price", "trade_id": register["rows"][matches[0]]["trade_id"]}
+                    finding["source"] = {"file": p["source"], "line": register["lines"][matches[0]],
+                                         "column": source_value, p["source_id"]: register["rows"][matches[0]][p["source_id"]]}
                 findings.append(finding)
-            elif matches and row["last_trade_price"] != register["rows"][matches[0]]["trade_price"]:
-                findings.append(dict(base, rule=None, repairable=False, reason="conflicting_existing_price"))
+            elif matches and row[target_value] != value:
+                findings.append(dict(base, column=target_value, before=row[target_value], after=None,
+                                     source_value=value, rule=None, repairable=False, reason=p["conflict_reason"],
+                                     evidence=self.policy_evidence("fill_from_register"),
+                                     source={"file": p["source"], "line": register["lines"][matches[0]],
+                                             "column": source_value, p["source_id"]: register["rows"][matches[0]][p["source_id"]]}))
         return findings
 
     def repair_table(self, finding_id, rule):
@@ -222,17 +243,18 @@ class CaseRun:
                                  "before": old[field], "after": new[field]})
         expected = [{"row": row, "line": before["lines"][row], "column": column,
                      "before": finding["before"], "after": finding["after"]}]
-        old_keys = index_rows(before, ["bond_id", "trade_date"])
-        new_keys = index_rows(draft, ["bond_id", "trade_date"])
+        p = self.profile
+        old_keys = index_rows(before, p["key"])
+        new_keys = index_rows(draft, p["key"])
         collisions = any(len(v) > 1 and len(v) > len(old_keys.get(k, [])) for k, v in new_keys.items())
         raw = table_bytes(draft)
         reread = read_table(raw)
-        source = self.table("trade_register.csv")
-        match = index_rows(source, ["bond_id", "trade_date"]).get(
-            tuple(draft["rows"][row][k] for k in ("bond_id", "trade_date")), [])
+        source = self.table(p["source"])
+        match = index_rows(source, p["key"]).get(
+            tuple(draft["rows"][row][k] for k in p["key"]), [])
         verified = diff == expected and not collisions and len(match) == 1 and reread["rows"] == draft["rows"]
         if rule == "fill_from_register":
-            verified = verified and source["rows"][match[0]]["trade_price"] == draft["rows"][row][column]
+            verified = verified and len(match) == 1 and source["rows"][match[0]][p["source_value"]] == draft["rows"][row][column]
         if not verified:
             raise ValueError("Post-repair verification failed")
         self.check_sources()
@@ -256,7 +278,7 @@ class CaseRun:
         self.revision += 1
         self.drafts[finding["file"]] = reread
         result = {"status": "verified_draft", "draft_id": draft_id, "rule": rule,
-                  "path": str(destination.relative_to(bondscope.ROOT)), "sha256": fingerprint(raw),
+                  "path": str(destination.relative_to(bondscope.ROOT)), "file": finding["file"], "sha256": fingerprint(raw),
                   "diff": diff, "evidence": finding["evidence"], "source": finding.get("source"),
                   "verified": True, "export_approved": False, "revision": self.revision}
         self.repairs[finding_id] = result

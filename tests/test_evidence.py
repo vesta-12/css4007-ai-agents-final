@@ -100,7 +100,7 @@ class EvidenceTests(unittest.TestCase):
         sys.path.insert(0, str(ROOT / "scripts"))
         from check_spread_variants import run_variant
 
-        def reply(model, messages, response_format):
+        def reply(model, messages, response_format, **options):
             payload = json.loads(messages[1]["content"])
             schema = response_format["json_schema"]["schema"]
             ids = schema["properties"]["evidence"]["items"]["enum"]

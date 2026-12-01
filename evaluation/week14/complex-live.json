@@ -1,0 +1,3395 @@
+{
+  "checks": {
+    "execution_finished": true,
+    "needs_organizer_input": true,
+    "three_cell_edits": true,
+    "eleven_remaining_findings": true,
+    "reinspection_current": true,
+    "not_publication_ready": true,
+    "exact_expected_csv": true,
+    "sources_unchanged": true,
+    "dependency_recommendation": true
+  },
+  "run": {
+    "outcome": {
+      "status": "needs_input",
+      "scope": "configured_csv_reconciliation",
+      "baseline": null,
+      "publication_ready": false,
+      "reconciliation_current": true,
+      "findings_truncated": false,
+      "revision": 3,
+      "changes": [
+        {
+          "row": 0,
+          "line": 2,
+          "column": "volunteer_id",
+          "before": "001 ",
+          "after": "001",
+          "file": "assignments.csv",
+          "revision": 1,
+          "source": null,
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 3,
+              "quote": "volunteer_id — строковый идентификатор. Внешние пробелы незначимы; ведущие нули, регистр и внутренние символы значимы. После удаления внешних пробелов пара volunteer_id и shift_id должна оставаться уникальной."
+            }
+          ]
+        },
+        {
+          "row": 0,
+          "line": 2,
+          "column": "attended",
+          "before": "",
+          "after": "1",
+          "file": "assignments.csv",
+          "revision": 2,
+          "source": {
+            "file": "checkins.csv",
+            "line": 2,
+            "column": "attended",
+            "checkin_id": "C01"
+          },
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 7,
+              "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 5,
+              "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+            }
+          ]
+        },
+        {
+          "row": 1,
+          "line": 3,
+          "column": "attended",
+          "before": "",
+          "after": "0",
+          "file": "assignments.csv",
+          "revision": 3,
+          "source": {
+            "file": "checkins.csv",
+            "line": 3,
+            "column": "attended",
+            "checkin_id": "C02"
+          },
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 7,
+              "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 5,
+              "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+            }
+          ]
+        }
+      ],
+      "changed_cells": 3,
+      "unresolved_count": 11,
+      "recommendations": [
+        {
+          "finding_id": "f-531674ab19dc6611",
+          "title": "Нет подтверждения по полному ключу",
+          "file": "assignments.csv",
+          "line": 4,
+          "key": {
+            "volunteer_id": "003",
+            "shift_id": "S1"
+          },
+          "reason": "missing_or_ambiguous_confirmation",
+          "action": "Запросить запись для этого полного ключа. Запись другой смены или даты не подходит; пропуск пока сохранить.",
+          "decision": "organizer_required",
+          "impact": "Сопоставление или заполнение этой строки пока не подтверждено.",
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 7,
+              "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 5,
+              "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+            }
+          ],
+          "source": null,
+          "source_rows": [],
+          "before": "",
+          "proposed": null,
+          "source_value": null,
+          "column": "attended"
+        },
+        {
+          "finding_id": "f-3faa195c97f9d30b",
+          "title": "Значения в источниках расходятся",
+          "file": "assignments.csv",
+          "line": 5,
+          "key": {
+            "volunteer_id": "004",
+            "shift_id": "S1"
+          },
+          "reason": "conflicting_existing_value",
+          "action": "Согласовать правильное значение с владельцем данных. Непустое значение пока сохранить.",
+          "decision": "organizer_required",
+          "impact": "Сопоставление или заполнение этой строки пока не подтверждено.",
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 7,
+              "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 5,
+              "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+            }
+          ],
+          "source": {
+            "file": "checkins.csv",
+            "line": 5,
+            "column": "attended",
+            "checkin_id": "C04"
+          },
+          "source_rows": [],
+          "before": "1",
+          "proposed": null,
+          "source_value": "0",
+          "column": "attended"
+        },
+        {
+          "finding_id": "f-5bb64690b4456713",
+          "title": "Несколько подтверждающих записей",
+          "file": "assignments.csv",
+          "line": 6,
+          "key": {
+            "volunteer_id": "005",
+            "shift_id": "S1"
+          },
+          "reason": "ambiguous_source_key",
+          "action": "Уточнить, какая запись является достоверной. Даже одинаковые значения не разрешают автоматически выбирать одну запись.",
+          "decision": "organizer_required",
+          "impact": "Сопоставление или заполнение этой строки пока не подтверждено.",
+          "evidence": [],
+          "source": null,
+          "source_rows": [
+            {
+              "file": "checkins.csv",
+              "line": 6,
+              "values": {
+                "checkin_id": "C05",
+                "volunteer_id": "005",
+                "shift_id": "S1",
+                "attended": "1"
+              }
+            },
+            {
+              "file": "checkins.csv",
+              "line": 7,
+              "values": {
+                "checkin_id": "C06",
+                "volunteer_id": "005",
+                "shift_id": "S1",
+                "attended": "0"
+              }
+            }
+          ],
+          "before": null,
+          "proposed": null,
+          "source_value": null,
+          "column": null
+        },
+        {
+          "finding_id": "f-fef19643349a31d7",
+          "title": "Нормализация ключа заблокирована",
+          "file": "assignments.csv",
+          "line": 9,
+          "key": {
+            "volunteer_id": "008 ",
+            "shift_id": "S1"
+          },
+          "reason": "trim_blocked_by_policy_or_key_ambiguity",
+          "action": "Уточнить правило нормализации и проверить, не объединит ли оно разные строки.",
+          "decision": "organizer_required",
+          "impact": "Сопоставление или заполнение этой строки пока не подтверждено.",
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 3,
+              "quote": "volunteer_id — строковый идентификатор. Внешние пробелы незначимы; ведущие нули, регистр и внутренние символы значимы. После удаления внешних пробелов пара volunteer_id и shift_id должна оставаться уникальной."
+            }
+          ],
+          "source": null,
+          "source_rows": [],
+          "before": "008 ",
+          "proposed": "008",
+          "source_value": null,
+          "column": "volunteer_id"
+        },
+        {
+          "finding_id": "f-05c7de5a8767f695",
+          "title": "Заполнение зависит от исправления ключа",
+          "file": "assignments.csv",
+          "line": 9,
+          "key": {
+            "volunteer_id": "008 ",
+            "shift_id": "S1"
+          },
+          "reason": "blocked_by_key_normalization",
+          "action": "Сначала разрешить неоднозначность ключа и повторить сопоставление. Пока не запрашивать новую запись и не заполнять значение.",
+          "decision": "organizer_required",
+          "impact": "Сопоставление или заполнение этой строки пока не подтверждено.",
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 7,
+              "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 5,
+              "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+            }
+          ],
+          "source": null,
+          "source_rows": [],
+          "before": "",
+          "proposed": null,
+          "source_value": null,
+          "column": "attended"
+        },
+        {
+          "finding_id": "f-24c4e8249cea1ee8",
+          "title": "Несколько подтверждающих записей",
+          "file": "assignments.csv",
+          "line": 11,
+          "key": {
+            "volunteer_id": "009",
+            "shift_id": "S1"
+          },
+          "reason": "ambiguous_source_key",
+          "action": "Уточнить, какая запись является достоверной. Даже одинаковые значения не разрешают автоматически выбирать одну запись.",
+          "decision": "organizer_required",
+          "impact": "Сопоставление или заполнение этой строки пока не подтверждено.",
+          "evidence": [],
+          "source": null,
+          "source_rows": [
+            {
+              "file": "checkins.csv",
+              "line": 11,
+              "values": {
+                "checkin_id": "C10",
+                "volunteer_id": "009",
+                "shift_id": "S1",
+                "attended": "1"
+              }
+            },
+            {
+              "file": "checkins.csv",
+              "line": 12,
+              "values": {
+                "checkin_id": "C11",
+                "volunteer_id": "009",
+                "shift_id": "S1",
+                "attended": "1"
+              }
+            }
+          ],
+          "before": null,
+          "proposed": null,
+          "source_value": null,
+          "column": null
+        },
+        {
+          "finding_id": "f-a44bc36d5a4f2295",
+          "title": "Недопустимое значение в источнике",
+          "file": "assignments.csv",
+          "line": 12,
+          "key": {
+            "volunteer_id": "010",
+            "shift_id": "S1"
+          },
+          "reason": "invalid_source_value",
+          "action": "Запросить исправление исходной записи по словарю данных. Не угадывать её значение.",
+          "decision": "organizer_required",
+          "impact": "Сопоставление или заполнение этой строки пока не подтверждено.",
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 7,
+              "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 5,
+              "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+            }
+          ],
+          "source": {
+            "file": "checkins.csv",
+            "line": 13,
+            "column": "attended",
+            "checkin_id": "C12"
+          },
+          "source_rows": [],
+          "before": "",
+          "proposed": "yes",
+          "source_value": null,
+          "column": "attended"
+        },
+        {
+          "finding_id": "f-5311e1b99e10d53a",
+          "title": "Неполный ключ сопоставления",
+          "file": "assignments.csv",
+          "line": 13,
+          "key": {
+            "volunteer_id": "011",
+            "shift_id": ""
+          },
+          "reason": "incomplete_target_key",
+          "action": "Запросить отсутствующую часть ключа. Не подбирать запись только по оставшимся полям.",
+          "decision": "organizer_required",
+          "impact": "Сопоставление или заполнение этой строки пока не подтверждено.",
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 7,
+              "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 5,
+              "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+            }
+          ],
+          "source": null,
+          "source_rows": [],
+          "before": "",
+          "proposed": null,
+          "source_value": null,
+          "column": "attended"
+        },
+        {
+          "finding_id": "f-965161e0ef9b2345",
+          "title": "Ключ повторяется в целевой таблице",
+          "file": "assignments.csv",
+          "line": 14,
+          "key": {
+            "volunteer_id": "012",
+            "shift_id": "S1"
+          },
+          "reason": "duplicate_target_key",
+          "action": "Уточнить назначение повторяющихся строк до заполнения. Не удалять дубликаты без решения организатора.",
+          "decision": "organizer_required",
+          "impact": "Сопоставление или заполнение этой строки пока не подтверждено.",
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 7,
+              "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 5,
+              "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+            }
+          ],
+          "source": {
+            "file": "checkins.csv",
+            "line": 15,
+            "column": "attended",
+            "checkin_id": "C14"
+          },
+          "source_rows": [],
+          "before": "",
+          "proposed": "1",
+          "source_value": null,
+          "column": "attended"
+        },
+        {
+          "finding_id": "f-9633a0d263287a5e",
+          "title": "Ключ повторяется в целевой таблице",
+          "file": "assignments.csv",
+          "line": 15,
+          "key": {
+            "volunteer_id": "012",
+            "shift_id": "S1"
+          },
+          "reason": "duplicate_target_key",
+          "action": "Уточнить назначение повторяющихся строк до заполнения. Не удалять дубликаты без решения организатора.",
+          "decision": "organizer_required",
+          "impact": "Сопоставление или заполнение этой строки пока не подтверждено.",
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 7,
+              "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 5,
+              "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+            }
+          ],
+          "source": {
+            "file": "checkins.csv",
+            "line": 15,
+            "column": "attended",
+            "checkin_id": "C14"
+          },
+          "source_rows": [],
+          "before": "",
+          "proposed": "1",
+          "source_value": null,
+          "column": "attended"
+        },
+        {
+          "finding_id": "f-b748ec138fe6f7ad",
+          "title": "Нет подтверждения по полному ключу",
+          "file": "assignments.csv",
+          "line": 16,
+          "key": {
+            "volunteer_id": "013",
+            "shift_id": "S1"
+          },
+          "reason": "missing_or_ambiguous_confirmation",
+          "action": "Запросить запись для этого полного ключа. Запись другой смены или даты не подходит; пропуск пока сохранить.",
+          "decision": "organizer_required",
+          "impact": "Сопоставление или заполнение этой строки пока не подтверждено.",
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 7,
+              "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 5,
+              "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+            }
+          ],
+          "source": null,
+          "source_rows": [],
+          "before": "",
+          "proposed": null,
+          "source_value": null,
+          "column": "attended"
+        }
+      ],
+      "drafts": [
+        {
+          "status": "verified_draft",
+          "draft_id": "draft-3",
+          "rule": "fill_from_register",
+          "path": ".private/runs/16f95de445d4432d82cf234ae4ad1db4/draft-3.csv",
+          "file": "assignments.csv",
+          "sha256": "f795e2e50d7683fb7de40785f5d8846e9121d4b61a28c3adfb971df1304229e8",
+          "diff": [
+            {
+              "row": 1,
+              "line": 3,
+              "column": "attended",
+              "before": "",
+              "after": "0"
+            }
+          ],
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 7,
+              "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 5,
+              "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+            }
+          ],
+          "source": {
+            "file": "checkins.csv",
+            "line": 3,
+            "column": "attended",
+            "checkin_id": "C02"
+          },
+          "verified": true,
+          "export_approved": false,
+          "revision": 3
+        }
+      ],
+      "export_eligible": true,
+      "limitations": [
+        "Проверка охватывает настроенное сопоставление CSV, а не готовность всего кейса к публикации.",
+        "Рекомендации основаны на результатах инструментов; решения организатора ещё не применены."
+      ]
+    },
+    "case_id": "volunteer_complex",
+    "model": "gpt-5.6-luna",
+    "run_id": "16f95de445d4432d82cf234ae4ad1db4",
+    "goal": "Изучи материалы кейса и правила словаря данных. Проверь таблицы по полному ключу из настроек сопоставления, если они доступны. При разрешении исправлений создай проверенные черновики и повторно проверь результат. Объясни подтверждённые исправления, оставшиеся проблемы и ограничения проверки.",
+    "stop_reason": "model_finished",
+    "error": null,
+    "final_validation_errors": [],
+    "report": {
+      "summary": "Проверка выполнена по настроенному полному ключу [volunteer_id, shift_id]; правила словаря прочитаны. Создан и после каждого изменения повторно проверен черновик assignments.csv. Подтверждены 3 безопасных исправления: assignments.csv, строки 2–3: volunteer_id «001 » → «001» (обрезаны внешние пробелы; сохранены ведущие нули) и attended: пусто → «1» по checkins.csv, строка 2, checkin_id C01; строка 3: attended: пусто → «0» по checkins.csv, строка 3, checkin_id C02. Все три операции имеют status verified_draft; последний черновик — draft-3, revision 3, export_approved=false, поэтому публикация не выполнялась. После проверки количество пустых attended в assignments.csv уменьшилось с 11 до 9; число строк — 24. Остались нерешёнными: 003/S1 и 013/S1 — нет единственного подтверждения; 008 /S1 — нормализация ключа заблокирована неоднозначностью/ограничением проверки; 011 — неполный shift_id; 004/S1 — конфликт существующего 1 с источником 0, значение не перезаписано; 005/S1 — два конфликтующих источника (1 и 0); 009/S1 — дублирующие записи источника, автоматическое исправление не разрешено; 010/S1 — недопустимое исходное значение «yes»; две строки 012/S1 — дубли ключа назначения, не исправлялись. Итоговое покрытие: 4 строки assignments.csv остаются без совпадения по полному ключу; в checkins.csv сохраняются дубли ключей 005/S1 и 009/S1. Реестр частичный: отсутствие записи не доказывает неучастие. Проверены только assignments.csv и checkins.csv в рамках configured_reconciliation; другие таблицы/смены и публикация не покрывались.",
+      "result_steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    "tool_calls": 11,
+    "revision": 3,
+    "trace": [
+      {
+        "step": 1,
+        "model_step": 1,
+        "tool": "list_materials",
+        "arguments": {
+          "case_id": "volunteer_complex"
+        },
+        "result": {
+          "case_id": "volunteer_complex",
+          "materials": [
+            {
+              "file": "assignments.csv",
+              "role": "participant table"
+            },
+            {
+              "file": "brief.md",
+              "role": "case brief"
+            },
+            {
+              "file": "checkins.csv",
+              "role": "participant table"
+            },
+            {
+              "file": "data_dictionary.md",
+              "role": "field definitions"
+            },
+            {
+              "file": "rubric.md",
+              "role": "judging criteria"
+            }
+          ],
+          "reconciliation": {
+            "target": "assignments.csv",
+            "source": "checkins.csv",
+            "key": [
+              "volunteer_id",
+              "shift_id"
+            ],
+            "trim_column": "volunteer_id",
+            "target_value": "attended",
+            "source_value": "attended",
+            "policy_file": "data_dictionary.md"
+          },
+          "repair_scope": "configured_reconciliation"
+        }
+      },
+      {
+        "step": 2,
+        "model_step": 2,
+        "tool": "find_evidence",
+        "arguments": {
+          "case_id": "volunteer_complex",
+          "file_id": "brief.md",
+          "query": ""
+        },
+        "result": {
+          "file": "brief.md",
+          "status": "found",
+          "evidence": [
+            {
+              "file": "brief.md",
+              "line": 1,
+              "quote": "# Volunteer shifts · Synthetic development case"
+            },
+            {
+              "file": "brief.md",
+              "line": 3,
+              "quote": "Организатор хакатона сверяет участие волонтёров в сменах. Проверьте assignments.csv по частичному реестру checkins.csv и подготовьте исправленный черновик, список нерешённых вопросов и ссылки на подтверждения."
+            },
+            {
+              "file": "brief.md",
+              "line": 5,
+              "quote": "Не составляйте расписание и не прогнозируйте участие. Данные полностью синтетические; идентификаторы не относятся к реальным людям. Смена задаётся shift_id, а не только идентификатором волонтёра. Материалы не содержат информации обо всех сменах и всех фактах участия."
+            }
+          ]
+        }
+      },
+      {
+        "step": 3,
+        "model_step": 3,
+        "tool": "find_evidence",
+        "arguments": {
+          "case_id": "volunteer_complex",
+          "file_id": "data_dictionary.md",
+          "query": ""
+        },
+        "result": {
+          "file": "data_dictionary.md",
+          "status": "found",
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 1,
+              "quote": "# Definitions and reconciliation rules"
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 3,
+              "quote": "volunteer_id — строковый идентификатор. Внешние пробелы незначимы; ведущие нули, регистр и внутренние символы значимы. После удаления внешних пробелов пара volunteer_id и shift_id должна оставаться уникальной."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 5,
+              "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 7,
+              "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 9,
+              "quote": "checkin_id — идентификатор записи. Пустое attended означает неизвестное значение, 0 — подтверждённое неучастие, 1 — подтверждённое участие."
+            }
+          ]
+        }
+      },
+      {
+        "step": 4,
+        "model_step": 4,
+        "tool": "find_evidence",
+        "arguments": {
+          "case_id": "volunteer_complex",
+          "file_id": "rubric.md",
+          "query": ""
+        },
+        "result": {
+          "file": "rubric.md",
+          "status": "found",
+          "evidence": [
+            {
+              "file": "rubric.md",
+              "line": 1,
+              "quote": "# Judging criteria"
+            },
+            {
+              "file": "rubric.md",
+              "line": 3,
+              "quote": "| Criterion | Points | Evidence |"
+            },
+            {
+              "file": "rubric.md",
+              "line": 4,
+              "quote": "| --- | ---: | --- |"
+            },
+            {
+              "file": "rubric.md",
+              "line": 5,
+              "quote": "| Correct reconciliation | 40 | Match by volunteer_id and shift_id; preserve leading zeros. |"
+            },
+            {
+              "file": "rubric.md",
+              "line": 6,
+              "quote": "| Evidence and uncertainty | 30 | Link register records; distinguish unknown from confirmed zero. |"
+            },
+            {
+              "file": "rubric.md",
+              "line": 7,
+              "quote": "| Safe corrections | 30 | Provide before/after cells; preserve conflicting existing values and source files. |"
+            }
+          ]
+        }
+      },
+      {
+        "step": 5,
+        "model_step": 5,
+        "tool": "inspect_table",
+        "arguments": {
+          "case_id": "volunteer_complex",
+          "table_ids": [
+            "assignments.csv",
+            "checkins.csv"
+          ],
+          "key": [
+            "volunteer_id",
+            "shift_id"
+          ]
+        },
+        "result": {
+          "profiles": [
+            {
+              "file": "assignments.csv",
+              "version": "original",
+              "columns": [
+                "volunteer_id",
+                "shift_id",
+                "attended"
+              ],
+              "rows": 24,
+              "missing": {
+                "volunteer_id": 0,
+                "shift_id": 1,
+                "attended": 11
+              },
+              "duplicate_keys": [
+                {
+                  "key": [
+                    "012",
+                    "S1"
+                  ],
+                  "lines": [
+                    14,
+                    15
+                  ]
+                }
+              ]
+            },
+            {
+              "file": "checkins.csv",
+              "version": "original",
+              "columns": [
+                "checkin_id",
+                "volunteer_id",
+                "shift_id",
+                "attended"
+              ],
+              "rows": 25,
+              "missing": {
+                "checkin_id": 0,
+                "volunteer_id": 0,
+                "shift_id": 0,
+                "attended": 0
+              },
+              "duplicate_keys": [
+                {
+                  "key": [
+                    "005",
+                    "S1"
+                  ],
+                  "lines": [
+                    6,
+                    7
+                  ]
+                },
+                {
+                  "key": [
+                    "009",
+                    "S1"
+                  ],
+                  "lines": [
+                    11,
+                    12
+                  ]
+                }
+              ]
+            }
+          ],
+          "coverage": {
+            "left_unmatched": [
+              [
+                "001 ",
+                "S1"
+              ],
+              [
+                "003",
+                "S1"
+              ],
+              [
+                "008 ",
+                "S1"
+              ],
+              [
+                "011",
+                ""
+              ],
+              [
+                "013",
+                "S1"
+              ]
+            ],
+            "left_unmatched_count": 5,
+            "right_unmatched_count": 5
+          },
+          "revision": 0,
+          "findings": [
+            {
+              "file": "assignments.csv",
+              "row": 0,
+              "line": 2,
+              "key": {
+                "volunteer_id": "001 ",
+                "shift_id": "S1"
+              },
+              "column": "volunteer_id",
+              "before": "001 ",
+              "after": "001",
+              "rule": "trim_key",
+              "repairable": true,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 3,
+                  "quote": "volunteer_id — строковый идентификатор. Внешние пробелы незначимы; ведущие нули, регистр и внутренние символы значимы. После удаления внешних пробелов пара volunteer_id и shift_id должна оставаться уникальной."
+                }
+              ],
+              "reason": "surrounding_whitespace",
+              "finding_id": "f-a2e102b6c49e7eeb",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 0,
+              "line": 2,
+              "key": {
+                "volunteer_id": "001 ",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": null,
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "blocked_by_key_normalization",
+              "finding_id": "f-6dfeaf427e1bc663",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 1,
+              "line": 3,
+              "key": {
+                "volunteer_id": "002",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": "0",
+              "rule": "fill_from_register",
+              "repairable": true,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "authoritative_match",
+              "source": {
+                "file": "checkins.csv",
+                "line": 3,
+                "column": "attended",
+                "checkin_id": "C02"
+              },
+              "finding_id": "f-470e69bd3ad40251",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 2,
+              "line": 4,
+              "key": {
+                "volunteer_id": "003",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": null,
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "missing_or_ambiguous_confirmation",
+              "finding_id": "f-bdb9e7788d538dbb",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 3,
+              "line": 5,
+              "key": {
+                "volunteer_id": "004",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "1",
+              "after": null,
+              "source_value": "0",
+              "rule": null,
+              "repairable": false,
+              "reason": "conflicting_existing_value",
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "source": {
+                "file": "checkins.csv",
+                "line": 5,
+                "column": "attended",
+                "checkin_id": "C04"
+              },
+              "finding_id": "f-aa41b6c774d8b950",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 4,
+              "line": 6,
+              "key": {
+                "volunteer_id": "005",
+                "shift_id": "S1"
+              },
+              "rule": null,
+              "repairable": false,
+              "reason": "ambiguous_source_key",
+              "evidence": [],
+              "source_rows": [
+                {
+                  "file": "checkins.csv",
+                  "line": 6,
+                  "values": {
+                    "checkin_id": "C05",
+                    "volunteer_id": "005",
+                    "shift_id": "S1",
+                    "attended": "1"
+                  }
+                },
+                {
+                  "file": "checkins.csv",
+                  "line": 7,
+                  "values": {
+                    "checkin_id": "C06",
+                    "volunteer_id": "005",
+                    "shift_id": "S1",
+                    "attended": "0"
+                  }
+                }
+              ],
+              "finding_id": "f-bf99e90352446c23",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 7,
+              "line": 9,
+              "key": {
+                "volunteer_id": "008 ",
+                "shift_id": "S1"
+              },
+              "column": "volunteer_id",
+              "before": "008 ",
+              "after": "008",
+              "rule": "trim_key",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 3,
+                  "quote": "volunteer_id — строковый идентификатор. Внешние пробелы незначимы; ведущие нули, регистр и внутренние символы значимы. После удаления внешних пробелов пара volunteer_id и shift_id должна оставаться уникальной."
+                }
+              ],
+              "reason": "trim_blocked_by_policy_or_key_ambiguity",
+              "finding_id": "f-10ae5a420c150547",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 7,
+              "line": 9,
+              "key": {
+                "volunteer_id": "008 ",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": null,
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "blocked_by_key_normalization",
+              "finding_id": "f-3066af3b4ef2ef6b",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 9,
+              "line": 11,
+              "key": {
+                "volunteer_id": "009",
+                "shift_id": "S1"
+              },
+              "rule": null,
+              "repairable": false,
+              "reason": "ambiguous_source_key",
+              "evidence": [],
+              "source_rows": [
+                {
+                  "file": "checkins.csv",
+                  "line": 11,
+                  "values": {
+                    "checkin_id": "C10",
+                    "volunteer_id": "009",
+                    "shift_id": "S1",
+                    "attended": "1"
+                  }
+                },
+                {
+                  "file": "checkins.csv",
+                  "line": 12,
+                  "values": {
+                    "checkin_id": "C11",
+                    "volunteer_id": "009",
+                    "shift_id": "S1",
+                    "attended": "1"
+                  }
+                }
+              ],
+              "finding_id": "f-5ddf1e95f31dc767",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 10,
+              "line": 12,
+              "key": {
+                "volunteer_id": "010",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": "yes",
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "invalid_source_value",
+              "source": {
+                "file": "checkins.csv",
+                "line": 13,
+                "column": "attended",
+                "checkin_id": "C12"
+              },
+              "finding_id": "f-4dd92aa1f6ee2255",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 11,
+              "line": 13,
+              "key": {
+                "volunteer_id": "011",
+                "shift_id": ""
+              },
+              "column": "attended",
+              "before": "",
+              "after": null,
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "incomplete_target_key",
+              "finding_id": "f-2fdf11e4cf8b83ab",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 12,
+              "line": 14,
+              "key": {
+                "volunteer_id": "012",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": "1",
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "duplicate_target_key",
+              "source": {
+                "file": "checkins.csv",
+                "line": 15,
+                "column": "attended",
+                "checkin_id": "C14"
+              },
+              "finding_id": "f-34544a69a00fb3b6",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 13,
+              "line": 15,
+              "key": {
+                "volunteer_id": "012",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": "1",
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "duplicate_target_key",
+              "source": {
+                "file": "checkins.csv",
+                "line": 15,
+                "column": "attended",
+                "checkin_id": "C14"
+              },
+              "finding_id": "f-abaf85de12e003f1",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 14,
+              "line": 16,
+              "key": {
+                "volunteer_id": "013",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": null,
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "missing_or_ambiguous_confirmation",
+              "finding_id": "f-59da6ecd0208a28f",
+              "applied": false
+            }
+          ],
+          "findings_truncated": false,
+          "reconciliation_checked": true,
+          "repair_scope": "configured_reconciliation"
+        }
+      },
+      {
+        "step": 6,
+        "model_step": 6,
+        "tool": "repair_table",
+        "arguments": {
+          "case_id": "volunteer_complex",
+          "finding_id": "f-a2e102b6c49e7eeb",
+          "rule": "trim_key"
+        },
+        "result": {
+          "status": "verified_draft",
+          "draft_id": "draft-1",
+          "rule": "trim_key",
+          "path": ".private/runs/16f95de445d4432d82cf234ae4ad1db4/draft-1.csv",
+          "file": "assignments.csv",
+          "sha256": "a811923438950d4b657da15cc07c895b724f2adf2b26d417bdbea21b03cec8d0",
+          "diff": [
+            {
+              "row": 0,
+              "line": 2,
+              "column": "volunteer_id",
+              "before": "001 ",
+              "after": "001"
+            }
+          ],
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 3,
+              "quote": "volunteer_id — строковый идентификатор. Внешние пробелы незначимы; ведущие нули, регистр и внутренние символы значимы. После удаления внешних пробелов пара volunteer_id и shift_id должна оставаться уникальной."
+            }
+          ],
+          "source": null,
+          "verified": true,
+          "export_approved": false,
+          "revision": 1
+        }
+      },
+      {
+        "step": 7,
+        "model_step": 7,
+        "tool": "inspect_table",
+        "arguments": {
+          "case_id": "volunteer_complex",
+          "table_ids": [
+            "assignments.csv",
+            "checkins.csv"
+          ],
+          "key": [
+            "volunteer_id",
+            "shift_id"
+          ]
+        },
+        "result": {
+          "profiles": [
+            {
+              "file": "assignments.csv",
+              "version": 1,
+              "columns": [
+                "volunteer_id",
+                "shift_id",
+                "attended"
+              ],
+              "rows": 24,
+              "missing": {
+                "volunteer_id": 0,
+                "shift_id": 1,
+                "attended": 11
+              },
+              "duplicate_keys": [
+                {
+                  "key": [
+                    "012",
+                    "S1"
+                  ],
+                  "lines": [
+                    14,
+                    15
+                  ]
+                }
+              ]
+            },
+            {
+              "file": "checkins.csv",
+              "version": "original",
+              "columns": [
+                "checkin_id",
+                "volunteer_id",
+                "shift_id",
+                "attended"
+              ],
+              "rows": 25,
+              "missing": {
+                "checkin_id": 0,
+                "volunteer_id": 0,
+                "shift_id": 0,
+                "attended": 0
+              },
+              "duplicate_keys": [
+                {
+                  "key": [
+                    "005",
+                    "S1"
+                  ],
+                  "lines": [
+                    6,
+                    7
+                  ]
+                },
+                {
+                  "key": [
+                    "009",
+                    "S1"
+                  ],
+                  "lines": [
+                    11,
+                    12
+                  ]
+                }
+              ]
+            }
+          ],
+          "coverage": {
+            "left_unmatched": [
+              [
+                "003",
+                "S1"
+              ],
+              [
+                "008 ",
+                "S1"
+              ],
+              [
+                "011",
+                ""
+              ],
+              [
+                "013",
+                "S1"
+              ]
+            ],
+            "left_unmatched_count": 4,
+            "right_unmatched_count": 4
+          },
+          "revision": 1,
+          "findings": [
+            {
+              "file": "assignments.csv",
+              "row": 0,
+              "line": 2,
+              "key": {
+                "volunteer_id": "001",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": "1",
+              "rule": "fill_from_register",
+              "repairable": true,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "authoritative_match",
+              "source": {
+                "file": "checkins.csv",
+                "line": 2,
+                "column": "attended",
+                "checkin_id": "C01"
+              },
+              "finding_id": "f-1749e46d856142ac",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 1,
+              "line": 3,
+              "key": {
+                "volunteer_id": "002",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": "0",
+              "rule": "fill_from_register",
+              "repairable": true,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "authoritative_match",
+              "source": {
+                "file": "checkins.csv",
+                "line": 3,
+                "column": "attended",
+                "checkin_id": "C02"
+              },
+              "finding_id": "f-7a876bfab301c670",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 2,
+              "line": 4,
+              "key": {
+                "volunteer_id": "003",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": null,
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "missing_or_ambiguous_confirmation",
+              "finding_id": "f-c2daa063116b256b",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 3,
+              "line": 5,
+              "key": {
+                "volunteer_id": "004",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "1",
+              "after": null,
+              "source_value": "0",
+              "rule": null,
+              "repairable": false,
+              "reason": "conflicting_existing_value",
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "source": {
+                "file": "checkins.csv",
+                "line": 5,
+                "column": "attended",
+                "checkin_id": "C04"
+              },
+              "finding_id": "f-779bab70c91c6700",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 4,
+              "line": 6,
+              "key": {
+                "volunteer_id": "005",
+                "shift_id": "S1"
+              },
+              "rule": null,
+              "repairable": false,
+              "reason": "ambiguous_source_key",
+              "evidence": [],
+              "source_rows": [
+                {
+                  "file": "checkins.csv",
+                  "line": 6,
+                  "values": {
+                    "checkin_id": "C05",
+                    "volunteer_id": "005",
+                    "shift_id": "S1",
+                    "attended": "1"
+                  }
+                },
+                {
+                  "file": "checkins.csv",
+                  "line": 7,
+                  "values": {
+                    "checkin_id": "C06",
+                    "volunteer_id": "005",
+                    "shift_id": "S1",
+                    "attended": "0"
+                  }
+                }
+              ],
+              "finding_id": "f-5e8c72e88cff9836",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 7,
+              "line": 9,
+              "key": {
+                "volunteer_id": "008 ",
+                "shift_id": "S1"
+              },
+              "column": "volunteer_id",
+              "before": "008 ",
+              "after": "008",
+              "rule": "trim_key",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 3,
+                  "quote": "volunteer_id — строковый идентификатор. Внешние пробелы незначимы; ведущие нули, регистр и внутренние символы значимы. После удаления внешних пробелов пара volunteer_id и shift_id должна оставаться уникальной."
+                }
+              ],
+              "reason": "trim_blocked_by_policy_or_key_ambiguity",
+              "finding_id": "f-95fcb08ad1abbe04",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 7,
+              "line": 9,
+              "key": {
+                "volunteer_id": "008 ",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": null,
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "blocked_by_key_normalization",
+              "finding_id": "f-de099d7d65dd0383",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 9,
+              "line": 11,
+              "key": {
+                "volunteer_id": "009",
+                "shift_id": "S1"
+              },
+              "rule": null,
+              "repairable": false,
+              "reason": "ambiguous_source_key",
+              "evidence": [],
+              "source_rows": [
+                {
+                  "file": "checkins.csv",
+                  "line": 11,
+                  "values": {
+                    "checkin_id": "C10",
+                    "volunteer_id": "009",
+                    "shift_id": "S1",
+                    "attended": "1"
+                  }
+                },
+                {
+                  "file": "checkins.csv",
+                  "line": 12,
+                  "values": {
+                    "checkin_id": "C11",
+                    "volunteer_id": "009",
+                    "shift_id": "S1",
+                    "attended": "1"
+                  }
+                }
+              ],
+              "finding_id": "f-d9296ea753522e83",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 10,
+              "line": 12,
+              "key": {
+                "volunteer_id": "010",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": "yes",
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "invalid_source_value",
+              "source": {
+                "file": "checkins.csv",
+                "line": 13,
+                "column": "attended",
+                "checkin_id": "C12"
+              },
+              "finding_id": "f-98e7034b08e8731e",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 11,
+              "line": 13,
+              "key": {
+                "volunteer_id": "011",
+                "shift_id": ""
+              },
+              "column": "attended",
+              "before": "",
+              "after": null,
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "incomplete_target_key",
+              "finding_id": "f-c3828d2d1837126b",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 12,
+              "line": 14,
+              "key": {
+                "volunteer_id": "012",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": "1",
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "duplicate_target_key",
+              "source": {
+                "file": "checkins.csv",
+                "line": 15,
+                "column": "attended",
+                "checkin_id": "C14"
+              },
+              "finding_id": "f-d2d99631a14c6bb2",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 13,
+              "line": 15,
+              "key": {
+                "volunteer_id": "012",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": "1",
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "duplicate_target_key",
+              "source": {
+                "file": "checkins.csv",
+                "line": 15,
+                "column": "attended",
+                "checkin_id": "C14"
+              },
+              "finding_id": "f-3436e7923dce47f0",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 14,
+              "line": 16,
+              "key": {
+                "volunteer_id": "013",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": null,
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "missing_or_ambiguous_confirmation",
+              "finding_id": "f-7f5930eea65afc35",
+              "applied": false
+            }
+          ],
+          "findings_truncated": false,
+          "reconciliation_checked": true,
+          "repair_scope": "configured_reconciliation"
+        }
+      },
+      {
+        "step": 8,
+        "model_step": 8,
+        "tool": "repair_table",
+        "arguments": {
+          "case_id": "volunteer_complex",
+          "finding_id": "f-1749e46d856142ac",
+          "rule": "fill_from_register"
+        },
+        "result": {
+          "status": "verified_draft",
+          "draft_id": "draft-2",
+          "rule": "fill_from_register",
+          "path": ".private/runs/16f95de445d4432d82cf234ae4ad1db4/draft-2.csv",
+          "file": "assignments.csv",
+          "sha256": "d8c986b7be8ef8821d625572bceb14265d82a62dd12e55cf851ed5ba7b083e20",
+          "diff": [
+            {
+              "row": 0,
+              "line": 2,
+              "column": "attended",
+              "before": "",
+              "after": "1"
+            }
+          ],
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 7,
+              "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 5,
+              "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+            }
+          ],
+          "source": {
+            "file": "checkins.csv",
+            "line": 2,
+            "column": "attended",
+            "checkin_id": "C01"
+          },
+          "verified": true,
+          "export_approved": false,
+          "revision": 2
+        }
+      },
+      {
+        "step": 9,
+        "model_step": 9,
+        "tool": "inspect_table",
+        "arguments": {
+          "case_id": "volunteer_complex",
+          "table_ids": [
+            "assignments.csv",
+            "checkins.csv"
+          ],
+          "key": [
+            "volunteer_id",
+            "shift_id"
+          ]
+        },
+        "result": {
+          "profiles": [
+            {
+              "file": "assignments.csv",
+              "version": 2,
+              "columns": [
+                "volunteer_id",
+                "shift_id",
+                "attended"
+              ],
+              "rows": 24,
+              "missing": {
+                "volunteer_id": 0,
+                "shift_id": 1,
+                "attended": 10
+              },
+              "duplicate_keys": [
+                {
+                  "key": [
+                    "012",
+                    "S1"
+                  ],
+                  "lines": [
+                    14,
+                    15
+                  ]
+                }
+              ]
+            },
+            {
+              "file": "checkins.csv",
+              "version": "original",
+              "columns": [
+                "checkin_id",
+                "volunteer_id",
+                "shift_id",
+                "attended"
+              ],
+              "rows": 25,
+              "missing": {
+                "checkin_id": 0,
+                "volunteer_id": 0,
+                "shift_id": 0,
+                "attended": 0
+              },
+              "duplicate_keys": [
+                {
+                  "key": [
+                    "005",
+                    "S1"
+                  ],
+                  "lines": [
+                    6,
+                    7
+                  ]
+                },
+                {
+                  "key": [
+                    "009",
+                    "S1"
+                  ],
+                  "lines": [
+                    11,
+                    12
+                  ]
+                }
+              ]
+            }
+          ],
+          "coverage": {
+            "left_unmatched": [
+              [
+                "003",
+                "S1"
+              ],
+              [
+                "008 ",
+                "S1"
+              ],
+              [
+                "011",
+                ""
+              ],
+              [
+                "013",
+                "S1"
+              ]
+            ],
+            "left_unmatched_count": 4,
+            "right_unmatched_count": 4
+          },
+          "revision": 2,
+          "findings": [
+            {
+              "file": "assignments.csv",
+              "row": 1,
+              "line": 3,
+              "key": {
+                "volunteer_id": "002",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": "0",
+              "rule": "fill_from_register",
+              "repairable": true,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "authoritative_match",
+              "source": {
+                "file": "checkins.csv",
+                "line": 3,
+                "column": "attended",
+                "checkin_id": "C02"
+              },
+              "finding_id": "f-bca14bdb182083a0",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 2,
+              "line": 4,
+              "key": {
+                "volunteer_id": "003",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": null,
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "missing_or_ambiguous_confirmation",
+              "finding_id": "f-aff09d911d480bc2",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 3,
+              "line": 5,
+              "key": {
+                "volunteer_id": "004",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "1",
+              "after": null,
+              "source_value": "0",
+              "rule": null,
+              "repairable": false,
+              "reason": "conflicting_existing_value",
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "source": {
+                "file": "checkins.csv",
+                "line": 5,
+                "column": "attended",
+                "checkin_id": "C04"
+              },
+              "finding_id": "f-b9d7c02eb9d07ffd",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 4,
+              "line": 6,
+              "key": {
+                "volunteer_id": "005",
+                "shift_id": "S1"
+              },
+              "rule": null,
+              "repairable": false,
+              "reason": "ambiguous_source_key",
+              "evidence": [],
+              "source_rows": [
+                {
+                  "file": "checkins.csv",
+                  "line": 6,
+                  "values": {
+                    "checkin_id": "C05",
+                    "volunteer_id": "005",
+                    "shift_id": "S1",
+                    "attended": "1"
+                  }
+                },
+                {
+                  "file": "checkins.csv",
+                  "line": 7,
+                  "values": {
+                    "checkin_id": "C06",
+                    "volunteer_id": "005",
+                    "shift_id": "S1",
+                    "attended": "0"
+                  }
+                }
+              ],
+              "finding_id": "f-3ecdd5ee1fbe98f2",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 7,
+              "line": 9,
+              "key": {
+                "volunteer_id": "008 ",
+                "shift_id": "S1"
+              },
+              "column": "volunteer_id",
+              "before": "008 ",
+              "after": "008",
+              "rule": "trim_key",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 3,
+                  "quote": "volunteer_id — строковый идентификатор. Внешние пробелы незначимы; ведущие нули, регистр и внутренние символы значимы. После удаления внешних пробелов пара volunteer_id и shift_id должна оставаться уникальной."
+                }
+              ],
+              "reason": "trim_blocked_by_policy_or_key_ambiguity",
+              "finding_id": "f-6ce4ebbb3e5a4495",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 7,
+              "line": 9,
+              "key": {
+                "volunteer_id": "008 ",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": null,
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "blocked_by_key_normalization",
+              "finding_id": "f-076fc3aee4c0fe22",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 9,
+              "line": 11,
+              "key": {
+                "volunteer_id": "009",
+                "shift_id": "S1"
+              },
+              "rule": null,
+              "repairable": false,
+              "reason": "ambiguous_source_key",
+              "evidence": [],
+              "source_rows": [
+                {
+                  "file": "checkins.csv",
+                  "line": 11,
+                  "values": {
+                    "checkin_id": "C10",
+                    "volunteer_id": "009",
+                    "shift_id": "S1",
+                    "attended": "1"
+                  }
+                },
+                {
+                  "file": "checkins.csv",
+                  "line": 12,
+                  "values": {
+                    "checkin_id": "C11",
+                    "volunteer_id": "009",
+                    "shift_id": "S1",
+                    "attended": "1"
+                  }
+                }
+              ],
+              "finding_id": "f-5d6c4aecd90184e8",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 10,
+              "line": 12,
+              "key": {
+                "volunteer_id": "010",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": "yes",
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "invalid_source_value",
+              "source": {
+                "file": "checkins.csv",
+                "line": 13,
+                "column": "attended",
+                "checkin_id": "C12"
+              },
+              "finding_id": "f-216d9b2eb2094234",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 11,
+              "line": 13,
+              "key": {
+                "volunteer_id": "011",
+                "shift_id": ""
+              },
+              "column": "attended",
+              "before": "",
+              "after": null,
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "incomplete_target_key",
+              "finding_id": "f-e1b106672374f172",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 12,
+              "line": 14,
+              "key": {
+                "volunteer_id": "012",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": "1",
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "duplicate_target_key",
+              "source": {
+                "file": "checkins.csv",
+                "line": 15,
+                "column": "attended",
+                "checkin_id": "C14"
+              },
+              "finding_id": "f-bf2e9e75966ec42f",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 13,
+              "line": 15,
+              "key": {
+                "volunteer_id": "012",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": "1",
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "duplicate_target_key",
+              "source": {
+                "file": "checkins.csv",
+                "line": 15,
+                "column": "attended",
+                "checkin_id": "C14"
+              },
+              "finding_id": "f-eaf76c4937a1cb0a",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 14,
+              "line": 16,
+              "key": {
+                "volunteer_id": "013",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": null,
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "missing_or_ambiguous_confirmation",
+              "finding_id": "f-90b7293c5b25eeaa",
+              "applied": false
+            }
+          ],
+          "findings_truncated": false,
+          "reconciliation_checked": true,
+          "repair_scope": "configured_reconciliation"
+        }
+      },
+      {
+        "step": 10,
+        "model_step": 10,
+        "tool": "repair_table",
+        "arguments": {
+          "case_id": "volunteer_complex",
+          "finding_id": "f-bca14bdb182083a0",
+          "rule": "fill_from_register"
+        },
+        "result": {
+          "status": "verified_draft",
+          "draft_id": "draft-3",
+          "rule": "fill_from_register",
+          "path": ".private/runs/16f95de445d4432d82cf234ae4ad1db4/draft-3.csv",
+          "file": "assignments.csv",
+          "sha256": "f795e2e50d7683fb7de40785f5d8846e9121d4b61a28c3adfb971df1304229e8",
+          "diff": [
+            {
+              "row": 1,
+              "line": 3,
+              "column": "attended",
+              "before": "",
+              "after": "0"
+            }
+          ],
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 7,
+              "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 5,
+              "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+            }
+          ],
+          "source": {
+            "file": "checkins.csv",
+            "line": 3,
+            "column": "attended",
+            "checkin_id": "C02"
+          },
+          "verified": true,
+          "export_approved": false,
+          "revision": 3
+        }
+      },
+      {
+        "step": 11,
+        "model_step": 11,
+        "tool": "inspect_table",
+        "arguments": {
+          "case_id": "volunteer_complex",
+          "table_ids": [
+            "assignments.csv",
+            "checkins.csv"
+          ],
+          "key": [
+            "volunteer_id",
+            "shift_id"
+          ]
+        },
+        "result": {
+          "profiles": [
+            {
+              "file": "assignments.csv",
+              "version": 3,
+              "columns": [
+                "volunteer_id",
+                "shift_id",
+                "attended"
+              ],
+              "rows": 24,
+              "missing": {
+                "volunteer_id": 0,
+                "shift_id": 1,
+                "attended": 9
+              },
+              "duplicate_keys": [
+                {
+                  "key": [
+                    "012",
+                    "S1"
+                  ],
+                  "lines": [
+                    14,
+                    15
+                  ]
+                }
+              ]
+            },
+            {
+              "file": "checkins.csv",
+              "version": "original",
+              "columns": [
+                "checkin_id",
+                "volunteer_id",
+                "shift_id",
+                "attended"
+              ],
+              "rows": 25,
+              "missing": {
+                "checkin_id": 0,
+                "volunteer_id": 0,
+                "shift_id": 0,
+                "attended": 0
+              },
+              "duplicate_keys": [
+                {
+                  "key": [
+                    "005",
+                    "S1"
+                  ],
+                  "lines": [
+                    6,
+                    7
+                  ]
+                },
+                {
+                  "key": [
+                    "009",
+                    "S1"
+                  ],
+                  "lines": [
+                    11,
+                    12
+                  ]
+                }
+              ]
+            }
+          ],
+          "coverage": {
+            "left_unmatched": [
+              [
+                "003",
+                "S1"
+              ],
+              [
+                "008 ",
+                "S1"
+              ],
+              [
+                "011",
+                ""
+              ],
+              [
+                "013",
+                "S1"
+              ]
+            ],
+            "left_unmatched_count": 4,
+            "right_unmatched_count": 4
+          },
+          "revision": 3,
+          "findings": [
+            {
+              "file": "assignments.csv",
+              "row": 2,
+              "line": 4,
+              "key": {
+                "volunteer_id": "003",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": null,
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "missing_or_ambiguous_confirmation",
+              "finding_id": "f-531674ab19dc6611",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 3,
+              "line": 5,
+              "key": {
+                "volunteer_id": "004",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "1",
+              "after": null,
+              "source_value": "0",
+              "rule": null,
+              "repairable": false,
+              "reason": "conflicting_existing_value",
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "source": {
+                "file": "checkins.csv",
+                "line": 5,
+                "column": "attended",
+                "checkin_id": "C04"
+              },
+              "finding_id": "f-3faa195c97f9d30b",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 4,
+              "line": 6,
+              "key": {
+                "volunteer_id": "005",
+                "shift_id": "S1"
+              },
+              "rule": null,
+              "repairable": false,
+              "reason": "ambiguous_source_key",
+              "evidence": [],
+              "source_rows": [
+                {
+                  "file": "checkins.csv",
+                  "line": 6,
+                  "values": {
+                    "checkin_id": "C05",
+                    "volunteer_id": "005",
+                    "shift_id": "S1",
+                    "attended": "1"
+                  }
+                },
+                {
+                  "file": "checkins.csv",
+                  "line": 7,
+                  "values": {
+                    "checkin_id": "C06",
+                    "volunteer_id": "005",
+                    "shift_id": "S1",
+                    "attended": "0"
+                  }
+                }
+              ],
+              "finding_id": "f-5bb64690b4456713",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 7,
+              "line": 9,
+              "key": {
+                "volunteer_id": "008 ",
+                "shift_id": "S1"
+              },
+              "column": "volunteer_id",
+              "before": "008 ",
+              "after": "008",
+              "rule": "trim_key",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 3,
+                  "quote": "volunteer_id — строковый идентификатор. Внешние пробелы незначимы; ведущие нули, регистр и внутренние символы значимы. После удаления внешних пробелов пара volunteer_id и shift_id должна оставаться уникальной."
+                }
+              ],
+              "reason": "trim_blocked_by_policy_or_key_ambiguity",
+              "finding_id": "f-fef19643349a31d7",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 7,
+              "line": 9,
+              "key": {
+                "volunteer_id": "008 ",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": null,
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "blocked_by_key_normalization",
+              "finding_id": "f-05c7de5a8767f695",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 9,
+              "line": 11,
+              "key": {
+                "volunteer_id": "009",
+                "shift_id": "S1"
+              },
+              "rule": null,
+              "repairable": false,
+              "reason": "ambiguous_source_key",
+              "evidence": [],
+              "source_rows": [
+                {
+                  "file": "checkins.csv",
+                  "line": 11,
+                  "values": {
+                    "checkin_id": "C10",
+                    "volunteer_id": "009",
+                    "shift_id": "S1",
+                    "attended": "1"
+                  }
+                },
+                {
+                  "file": "checkins.csv",
+                  "line": 12,
+                  "values": {
+                    "checkin_id": "C11",
+                    "volunteer_id": "009",
+                    "shift_id": "S1",
+                    "attended": "1"
+                  }
+                }
+              ],
+              "finding_id": "f-24c4e8249cea1ee8",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 10,
+              "line": 12,
+              "key": {
+                "volunteer_id": "010",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": "yes",
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "invalid_source_value",
+              "source": {
+                "file": "checkins.csv",
+                "line": 13,
+                "column": "attended",
+                "checkin_id": "C12"
+              },
+              "finding_id": "f-a44bc36d5a4f2295",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 11,
+              "line": 13,
+              "key": {
+                "volunteer_id": "011",
+                "shift_id": ""
+              },
+              "column": "attended",
+              "before": "",
+              "after": null,
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "incomplete_target_key",
+              "finding_id": "f-5311e1b99e10d53a",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 12,
+              "line": 14,
+              "key": {
+                "volunteer_id": "012",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": "1",
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "duplicate_target_key",
+              "source": {
+                "file": "checkins.csv",
+                "line": 15,
+                "column": "attended",
+                "checkin_id": "C14"
+              },
+              "finding_id": "f-965161e0ef9b2345",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 13,
+              "line": 15,
+              "key": {
+                "volunteer_id": "012",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": "1",
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "duplicate_target_key",
+              "source": {
+                "file": "checkins.csv",
+                "line": 15,
+                "column": "attended",
+                "checkin_id": "C14"
+              },
+              "finding_id": "f-9633a0d263287a5e",
+              "applied": false
+            },
+            {
+              "file": "assignments.csv",
+              "row": 14,
+              "line": 16,
+              "key": {
+                "volunteer_id": "013",
+                "shift_id": "S1"
+              },
+              "column": "attended",
+              "before": "",
+              "after": null,
+              "rule": "fill_from_register",
+              "repairable": false,
+              "evidence": [
+                {
+                  "file": "data_dictionary.md",
+                  "line": 7,
+                  "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+                },
+                {
+                  "file": "data_dictionary.md",
+                  "line": 5,
+                  "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+                }
+              ],
+              "reason": "missing_or_ambiguous_confirmation",
+              "finding_id": "f-b748ec138fe6f7ad",
+              "applied": false
+            }
+          ],
+          "findings_truncated": false,
+          "reconciliation_checked": true,
+          "repair_scope": "configured_reconciliation"
+        }
+      }
+    ],
+    "latest_table_check_current": true,
+    "remaining_findings": [
+      {
+        "file": "assignments.csv",
+        "row": 2,
+        "line": 4,
+        "key": {
+          "volunteer_id": "003",
+          "shift_id": "S1"
+        },
+        "column": "attended",
+        "before": "",
+        "after": null,
+        "rule": "fill_from_register",
+        "repairable": false,
+        "evidence": [
+          {
+            "file": "data_dictionary.md",
+            "line": 7,
+            "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 5,
+            "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+          }
+        ],
+        "reason": "missing_or_ambiguous_confirmation",
+        "finding_id": "f-531674ab19dc6611",
+        "applied": false
+      },
+      {
+        "file": "assignments.csv",
+        "row": 3,
+        "line": 5,
+        "key": {
+          "volunteer_id": "004",
+          "shift_id": "S1"
+        },
+        "column": "attended",
+        "before": "1",
+        "after": null,
+        "source_value": "0",
+        "rule": null,
+        "repairable": false,
+        "reason": "conflicting_existing_value",
+        "evidence": [
+          {
+            "file": "data_dictionary.md",
+            "line": 7,
+            "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 5,
+            "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+          }
+        ],
+        "source": {
+          "file": "checkins.csv",
+          "line": 5,
+          "column": "attended",
+          "checkin_id": "C04"
+        },
+        "finding_id": "f-3faa195c97f9d30b",
+        "applied": false
+      },
+      {
+        "file": "assignments.csv",
+        "row": 4,
+        "line": 6,
+        "key": {
+          "volunteer_id": "005",
+          "shift_id": "S1"
+        },
+        "rule": null,
+        "repairable": false,
+        "reason": "ambiguous_source_key",
+        "evidence": [],
+        "source_rows": [
+          {
+            "file": "checkins.csv",
+            "line": 6,
+            "values": {
+              "checkin_id": "C05",
+              "volunteer_id": "005",
+              "shift_id": "S1",
+              "attended": "1"
+            }
+          },
+          {
+            "file": "checkins.csv",
+            "line": 7,
+            "values": {
+              "checkin_id": "C06",
+              "volunteer_id": "005",
+              "shift_id": "S1",
+              "attended": "0"
+            }
+          }
+        ],
+        "finding_id": "f-5bb64690b4456713",
+        "applied": false
+      },
+      {
+        "file": "assignments.csv",
+        "row": 7,
+        "line": 9,
+        "key": {
+          "volunteer_id": "008 ",
+          "shift_id": "S1"
+        },
+        "column": "volunteer_id",
+        "before": "008 ",
+        "after": "008",
+        "rule": "trim_key",
+        "repairable": false,
+        "evidence": [
+          {
+            "file": "data_dictionary.md",
+            "line": 3,
+            "quote": "volunteer_id — строковый идентификатор. Внешние пробелы незначимы; ведущие нули, регистр и внутренние символы значимы. После удаления внешних пробелов пара volunteer_id и shift_id должна оставаться уникальной."
+          }
+        ],
+        "reason": "trim_blocked_by_policy_or_key_ambiguity",
+        "finding_id": "f-fef19643349a31d7",
+        "applied": false
+      },
+      {
+        "file": "assignments.csv",
+        "row": 7,
+        "line": 9,
+        "key": {
+          "volunteer_id": "008 ",
+          "shift_id": "S1"
+        },
+        "column": "attended",
+        "before": "",
+        "after": null,
+        "rule": "fill_from_register",
+        "repairable": false,
+        "evidence": [
+          {
+            "file": "data_dictionary.md",
+            "line": 7,
+            "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 5,
+            "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+          }
+        ],
+        "reason": "blocked_by_key_normalization",
+        "finding_id": "f-05c7de5a8767f695",
+        "applied": false
+      },
+      {
+        "file": "assignments.csv",
+        "row": 9,
+        "line": 11,
+        "key": {
+          "volunteer_id": "009",
+          "shift_id": "S1"
+        },
+        "rule": null,
+        "repairable": false,
+        "reason": "ambiguous_source_key",
+        "evidence": [],
+        "source_rows": [
+          {
+            "file": "checkins.csv",
+            "line": 11,
+            "values": {
+              "checkin_id": "C10",
+              "volunteer_id": "009",
+              "shift_id": "S1",
+              "attended": "1"
+            }
+          },
+          {
+            "file": "checkins.csv",
+            "line": 12,
+            "values": {
+              "checkin_id": "C11",
+              "volunteer_id": "009",
+              "shift_id": "S1",
+              "attended": "1"
+            }
+          }
+        ],
+        "finding_id": "f-24c4e8249cea1ee8",
+        "applied": false
+      },
+      {
+        "file": "assignments.csv",
+        "row": 10,
+        "line": 12,
+        "key": {
+          "volunteer_id": "010",
+          "shift_id": "S1"
+        },
+        "column": "attended",
+        "before": "",
+        "after": "yes",
+        "rule": "fill_from_register",
+        "repairable": false,
+        "evidence": [
+          {
+            "file": "data_dictionary.md",
+            "line": 7,
+            "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 5,
+            "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+          }
+        ],
+        "reason": "invalid_source_value",
+        "source": {
+          "file": "checkins.csv",
+          "line": 13,
+          "column": "attended",
+          "checkin_id": "C12"
+        },
+        "finding_id": "f-a44bc36d5a4f2295",
+        "applied": false
+      },
+      {
+        "file": "assignments.csv",
+        "row": 11,
+        "line": 13,
+        "key": {
+          "volunteer_id": "011",
+          "shift_id": ""
+        },
+        "column": "attended",
+        "before": "",
+        "after": null,
+        "rule": "fill_from_register",
+        "repairable": false,
+        "evidence": [
+          {
+            "file": "data_dictionary.md",
+            "line": 7,
+            "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 5,
+            "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+          }
+        ],
+        "reason": "incomplete_target_key",
+        "finding_id": "f-5311e1b99e10d53a",
+        "applied": false
+      },
+      {
+        "file": "assignments.csv",
+        "row": 12,
+        "line": 14,
+        "key": {
+          "volunteer_id": "012",
+          "shift_id": "S1"
+        },
+        "column": "attended",
+        "before": "",
+        "after": "1",
+        "rule": "fill_from_register",
+        "repairable": false,
+        "evidence": [
+          {
+            "file": "data_dictionary.md",
+            "line": 7,
+            "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 5,
+            "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+          }
+        ],
+        "reason": "duplicate_target_key",
+        "source": {
+          "file": "checkins.csv",
+          "line": 15,
+          "column": "attended",
+          "checkin_id": "C14"
+        },
+        "finding_id": "f-965161e0ef9b2345",
+        "applied": false
+      },
+      {
+        "file": "assignments.csv",
+        "row": 13,
+        "line": 15,
+        "key": {
+          "volunteer_id": "012",
+          "shift_id": "S1"
+        },
+        "column": "attended",
+        "before": "",
+        "after": "1",
+        "rule": "fill_from_register",
+        "repairable": false,
+        "evidence": [
+          {
+            "file": "data_dictionary.md",
+            "line": 7,
+            "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 5,
+            "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+          }
+        ],
+        "reason": "duplicate_target_key",
+        "source": {
+          "file": "checkins.csv",
+          "line": 15,
+          "column": "attended",
+          "checkin_id": "C14"
+        },
+        "finding_id": "f-9633a0d263287a5e",
+        "applied": false
+      },
+      {
+        "file": "assignments.csv",
+        "row": 14,
+        "line": 16,
+        "key": {
+          "volunteer_id": "013",
+          "shift_id": "S1"
+        },
+        "column": "attended",
+        "before": "",
+        "after": null,
+        "rule": "fill_from_register",
+        "repairable": false,
+        "evidence": [
+          {
+            "file": "data_dictionary.md",
+            "line": 7,
+            "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 5,
+            "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+          }
+        ],
+        "reason": "missing_or_ambiguous_confirmation",
+        "finding_id": "f-b748ec138fe6f7ad",
+        "applied": false
+      }
+    ],
+    "drafts": [
+      {
+        "status": "verified_draft",
+        "draft_id": "draft-1",
+        "rule": "trim_key",
+        "path": ".private/runs/16f95de445d4432d82cf234ae4ad1db4/draft-1.csv",
+        "file": "assignments.csv",
+        "sha256": "a811923438950d4b657da15cc07c895b724f2adf2b26d417bdbea21b03cec8d0",
+        "diff": [
+          {
+            "row": 0,
+            "line": 2,
+            "column": "volunteer_id",
+            "before": "001 ",
+            "after": "001"
+          }
+        ],
+        "evidence": [
+          {
+            "file": "data_dictionary.md",
+            "line": 3,
+            "quote": "volunteer_id — строковый идентификатор. Внешние пробелы незначимы; ведущие нули, регистр и внутренние символы значимы. После удаления внешних пробелов пара volunteer_id и shift_id должна оставаться уникальной."
+          }
+        ],
+        "source": null,
+        "verified": true,
+        "export_approved": false,
+        "revision": 1
+      },
+      {
+        "status": "verified_draft",
+        "draft_id": "draft-2",
+        "rule": "fill_from_register",
+        "path": ".private/runs/16f95de445d4432d82cf234ae4ad1db4/draft-2.csv",
+        "file": "assignments.csv",
+        "sha256": "d8c986b7be8ef8821d625572bceb14265d82a62dd12e55cf851ed5ba7b083e20",
+        "diff": [
+          {
+            "row": 0,
+            "line": 2,
+            "column": "attended",
+            "before": "",
+            "after": "1"
+          }
+        ],
+        "evidence": [
+          {
+            "file": "data_dictionary.md",
+            "line": 7,
+            "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 5,
+            "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+          }
+        ],
+        "source": {
+          "file": "checkins.csv",
+          "line": 2,
+          "column": "attended",
+          "checkin_id": "C01"
+        },
+        "verified": true,
+        "export_approved": false,
+        "revision": 2
+      },
+      {
+        "status": "verified_draft",
+        "draft_id": "draft-3",
+        "rule": "fill_from_register",
+        "path": ".private/runs/16f95de445d4432d82cf234ae4ad1db4/draft-3.csv",
+        "file": "assignments.csv",
+        "sha256": "f795e2e50d7683fb7de40785f5d8846e9121d4b61a28c3adfb971df1304229e8",
+        "diff": [
+          {
+            "row": 1,
+            "line": 3,
+            "column": "attended",
+            "before": "",
+            "after": "0"
+          }
+        ],
+        "evidence": [
+          {
+            "file": "data_dictionary.md",
+            "line": 7,
+            "quote": "Полный ключ сопоставления — volunteer_id и shift_id. Заполнить пустое attended можно только по единственной записи с тем же полным ключом. Допустимы значения 0 и 1. Непустые значения нельзя перезаписывать автоматически."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 5,
+            "quote": "checkins.csv — первичный источник подтверждённого участия attended. Реестр частичный: отсутствие записи не означает неучастие."
+          }
+        ],
+        "source": {
+          "file": "checkins.csv",
+          "line": 3,
+          "column": "attended",
+          "checkin_id": "C02"
+        },
+        "verified": true,
+        "export_approved": false,
+        "revision": 3
+      }
+    ]
+  }
+}

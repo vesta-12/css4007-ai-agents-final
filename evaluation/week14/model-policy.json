@@ -1,0 +1,37 @@
+{
+  "version": "2026-12-01",
+  "default_models": {
+    "analysis": "gpt-5.6-terra",
+    "correction": "gpt-5.6-terra",
+    "verification": "gpt-5.6-terra",
+    "tables": "gpt-5.6-luna",
+    "recommendations": "gpt-5.6-luna",
+    "report_style": "gpt-5.6-luna",
+    "report_facts": null
+  },
+  "active_routes": [
+    "analysis",
+    "verification",
+    "correction",
+    "tables",
+    "report_facts"
+  ],
+  "future_routes": [
+    "recommendations",
+    "report_style"
+  ],
+  "rules": {
+    "analysis": "One complete source reading by Terra. Extra outline/coverage prompt was not promoted after development tests.",
+    "verification": "Terra checks claims, actions and proposed wording against bounded source context. Model judgment is not a guarantee.",
+    "correction": "At most one correction round, at most eight findings, then one verification. Remaining uncertainty stays explicit.",
+    "citations": "Python reconstructs exact lines and verifies source hashes. Source change or invalid citation blocks acceptance.",
+    "report_facts": "Python copies reviewed results; does not invent or paraphrase quotations or change uncertainty.",
+    "recommendations": "Luna for suggestions based on reviewed findings. New evidence analysis or requirement changes belong to analysis/Terra.",
+    "report_style": "Luna may write presentation prose in a future feature; the factual snapshot remains authoritative.",
+    "cost": "No automatic model cycling. Usually two document calls; up to four, or five if initial schema validation required retry. No deployment-wide price guarantee."
+  },
+  "evidence": {
+    "reason_for_terra_verification": "Luna accepted erroneous penalty boundaries and missing-number claims in development rechecks; Terra detected these errors.",
+    "limits": "Development tests on two supplied cases; not a held-out accuracy estimate. Known misses and uncertain conclusions remain."
+  }
+}

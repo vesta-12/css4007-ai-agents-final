@@ -1,0 +1,382 @@
+{
+  "case_id": "shift_planner_control",
+  "run_id": "6ac6876150a249aa9a3cbcb18851e355",
+  "model": "gpt-5.6-terra",
+  "strategy": "analysis_then_grounding",
+  "stop_reason": "model_finished",
+  "outcome": {
+    "status": "needs_input",
+    "scope": "source_grounded_document_review",
+    "document_checks": [
+      {
+        "category": "requirement",
+        "requirement": "Семантика поля checkins.csv.attended должна непротиворечиво описывать как подтверждённое участие, так и подтверждённое неучастие.",
+        "status": "contradiction",
+        "analysis": "Описание attended как «подтверждённого участия» не охватывает указанную в словаре семантику значения 0 — «подтверждённое неучастие». Наличие записи с 0 в checkins.csv подтверждает применимость этой семантики к реестру. Соответствие значения 1 подтверждённому участию в видимых фрагментах прямо не определено.",
+        "evidence": [
+          {
+            "file": "data_dictionary.md",
+            "line": 5,
+            "quote": "checkins.csv: checkin_id — номер записи, volunteer_id и shift_id — полный ключ, attended — подтверждённое участие. Реестр частичный. По полному ключу гарантируется ровно одна запись.",
+            "source_sha256": "731d1eb76154a20d8d9837bef20f1dba77a73a8dfc80c585b0e58824d0d3a7d6"
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 9,
+            "quote": "Значение 0 — подтверждённое неучастие, а не пропуск. Данные полностью синтетические.",
+            "source_sha256": "731d1eb76154a20d8d9837bef20f1dba77a73a8dfc80c585b0e58824d0d3a7d6"
+          },
+          {
+            "file": "checkins.csv",
+            "line": 4,
+            "quote": "C4,003,S2,0",
+            "source_sha256": "87c14a3cfcb8e2fd8669ba371231987f71ebdc6c3d57d39704d1b3a45288f9d6"
+          }
+        ],
+        "missing_materials": [],
+        "action": "Исправить описание attended в data_dictionary.md, чтобы оно явно включало семантику 0 как подтверждённого неучастия, не добавляя неподтверждённого соответствия для значения 1.",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": "data_dictionary.md",
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null,
+        "citation_validation": "exact_text_and_source_hash",
+        "semantic_review": {
+          "analysis_verdict": "supported",
+          "action_ok": true,
+          "wording_ok": true,
+          "reason": "В словаре поле attended без оговорок описано как «подтверждённое участие», тогда как отдельное правило устанавливает, что значение 0 означает подтверждённое неучастие. В полном checkins.csv действительно имеется запись со значением 0, поэтому это не исключительно гипотетический случай. Кандидат корректно не приписывает значению 1 неподтверждённую явную семантику и предлагает ограниченное исправление описания поля.",
+          "evidence": [
+            {
+              "file": "data_dictionary.md",
+              "line": 5,
+              "quote": "checkins.csv: checkin_id — номер записи, volunteer_id и shift_id — полный ключ, attended — подтверждённое участие. Реестр частичный. По полному ключу гарантируется ровно одна запись."
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 9,
+              "quote": "Значение 0 — подтверждённое неучастие, а не пропуск. Данные полностью синтетические."
+            },
+            {
+              "file": "checkins.csv",
+              "line": 4,
+              "quote": "C4,003,S2,0"
+            }
+          ],
+          "index": 0,
+          "model": "gpt-5.6-terra"
+        },
+        "semantic_status": "model_reviewed"
+      },
+      {
+        "category": "requirement",
+        "requirement": "Правило сверки должно однозначно определять обработку различий между assignments.csv и checkins.csv.",
+        "status": "ambiguous",
+        "analysis": "В данных есть пара 002/S1, где в assignments.csv статус неизвестен (пустое значение), а в checkins.csv указан 1. Словарь определяет пустое значение как неизвестное, но критерий требует при «конфликте» сохранять «исходное значение» и указывать обе записи. Не определено, считается ли неизвестное значение конфликтом с подтверждённым статусом и какой источник является «исходным». Это может привести к разной интерпретации и оценке раздела сверки.",
+        "evidence": [
+          {
+            "file": "assignments.csv",
+            "line": 3,
+            "quote": "002,S1,",
+            "source_sha256": "d22c19f01551f69c2a878d5d47c30b4560a35e0e433ccf73d0786501d1991513"
+          },
+          {
+            "file": "checkins.csv",
+            "line": 3,
+            "quote": "C2,002,S1,1",
+            "source_sha256": "87c14a3cfcb8e2fd8669ba371231987f71ebdc6c3d57d39704d1b3a45288f9d6"
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 3,
+            "quote": "assignments.csv: volunteer_id — строка с ведущими нулями; shift_id — идентификатор смены; attended — 0, 1 или пустое неизвестное значение.",
+            "source_sha256": "731d1eb76154a20d8d9837bef20f1dba77a73a8dfc80c585b0e58824d0d3a7d6"
+          },
+          {
+            "file": "rubric.md",
+            "line": 7,
+            "quote": "| Сверка участия | 25 | Использовать полный ключ volunteer_id и shift_id. При конфликте сохранить исходное значение и указать обе записи. |",
+            "source_sha256": "33e0d0d04974847fe0e5d952c7fa9ad6f543ebd39e0ed2f8026f12dd406ad3ec"
+          }
+        ],
+        "missing_materials": [],
+        "action": "Явно определить, является ли пустой attended в assignments.csv конфликтом с подтверждённым checkin, и при конфликте назвать источник, значение которого сохраняется как исходное.",
+        "question": "Следует ли для пары с неизвестным attended в assignments.csv и подтверждённым attended в checkins.csv считать запись сверенной без конфликта, и какой файл имеет приоритет при настоящем несовпадении 0 и 1?",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null,
+        "citation_validation": "exact_text_and_source_hash",
+        "semantic_review": {
+          "analysis_verdict": "supported",
+          "action_ok": true,
+          "wording_ok": true,
+          "reason": "Кандидат корректно фиксирует неустранённую неоднозначность. Для одной пары полный ключ совпадает, но attended в assignments неизвестен, а в checkins равен 1. Словарь определяет пустое значение как неизвестное, тогда как критерий предписывает действия лишь «при конфликте» и не определяет ни то, является ли такая пара конфликтом, ни источник «исходного значения». Вопрос сформулирован условно и не утверждает, что конфликт или приоритет уже установлены. Предлагаемая мера требует решения организатора, а не выдумывает правило.",
+          "evidence": [
+            {
+              "file": "assignments.csv",
+              "line": 3,
+              "quote": "002,S1,"
+            },
+            {
+              "file": "checkins.csv",
+              "line": 3,
+              "quote": "C2,002,S1,1"
+            },
+            {
+              "file": "data_dictionary.md",
+              "line": 3,
+              "quote": "assignments.csv: volunteer_id — строка с ведущими нулями; shift_id — идентификатор смены; attended — 0, 1 или пустое неизвестное значение."
+            },
+            {
+              "file": "rubric.md",
+              "line": 7,
+              "quote": "| Сверка участия | 25 | Использовать полный ключ volunteer_id и shift_id. При конфликте сохранить исходное значение и указать обе записи. |"
+            }
+          ],
+          "index": 1,
+          "model": "gpt-5.6-terra"
+        },
+        "semantic_status": "model_reviewed"
+      }
+    ],
+    "coverage": {
+      "assignments.csv": "read",
+      "availability.csv": "read",
+      "brief.md": "read",
+      "checkins.csv": "read",
+      "data_dictionary.md": "read",
+      "rubric.md": "read",
+      "shifts.csv": "read",
+      "skills.csv": "read"
+    },
+    "issue_count": 2,
+    "supported_count": 0,
+    "publication_ready": false,
+    "export_eligible": false,
+    "drafts": [],
+    "review_stages": [
+      {
+        "id": "single_pass",
+        "state": "completed",
+        "title": "Целостная проверка",
+        "visible_files": [
+          "assignments.csv",
+          "availability.csv",
+          "brief.md",
+          "checkins.csv",
+          "data_dictionary.md",
+          "rubric.md",
+          "shifts.csv",
+          "skills.csv"
+        ]
+      },
+      {
+        "id": "grounding",
+        "state": "completed",
+        "title": "Проверка выводов и цитат",
+        "candidate_ids": [
+          0,
+          1
+        ]
+      }
+    ],
+    "limitations": [
+      "Цитаты сверены с текстом и хешем источника; выводы дополнительно проверены моделью. Это не гарантия полноты или истинности.",
+      "Неподтверждённые выводы отмечены отдельно. Изменения условий требуют решения организатора; исходники не изменены.",
+      "Один цикл исправления, не более восьми спорных выводов. Незавершённая перепроверка не означает отсутствие проблем."
+    ],
+    "aspect_coverage": [],
+    "candidate_checks": [
+      {
+        "category": "requirement",
+        "requirement": "Семантика поля checkins.csv.attended должна непротиворечиво описывать как подтверждённое участие, так и подтверждённое неучастие.",
+        "status": "contradiction",
+        "analysis": "Словарь называет attended «подтверждённым участием», однако отдельно устанавливает, что значение 0 означает подтверждённое неучастие; в реестре действительно присутствует запись с attended=0. Формулировка поля должна описывать подтверждённый статус посещения, а не только участие.",
+        "evidence": [
+          {
+            "file": "data_dictionary.md",
+            "line": 5,
+            "quote": "checkins.csv: checkin_id — номер записи, volunteer_id и shift_id — полный ключ, attended — подтверждённое участие. Реестр частичный. По полному ключу гарантируется ровно одна запись.",
+            "source_sha256": "731d1eb76154a20d8d9837bef20f1dba77a73a8dfc80c585b0e58824d0d3a7d6"
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 9,
+            "quote": "Значение 0 — подтверждённое неучастие, а не пропуск. Данные полностью синтетические.",
+            "source_sha256": "731d1eb76154a20d8d9837bef20f1dba77a73a8dfc80c585b0e58824d0d3a7d6"
+          },
+          {
+            "file": "checkins.csv",
+            "line": 4,
+            "quote": "C4,003,S2,0",
+            "source_sha256": "87c14a3cfcb8e2fd8669ba371231987f71ebdc6c3d57d39704d1b3a45288f9d6"
+          }
+        ],
+        "missing_materials": [],
+        "action": "Исправить описание поля attended для checkins.csv так, чтобы оно охватывало оба нормативных значения 0 и 1.",
+        "question": "",
+        "proposed_wording": "checkins.csv: checkin_id — номер записи; volunteer_id и shift_id — полный ключ; attended — подтверждённый статус посещения: 1 означает участие, 0 — подтверждённое неучастие. Реестр частичный. По полному ключу гарантируется ровно одна запись.",
+        "target_file": "data_dictionary.md",
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null,
+        "citation_validation": "exact_text_and_source_hash"
+      },
+      {
+        "category": "requirement",
+        "requirement": "Правило сверки должно однозначно определять обработку различий между assignments.csv и checkins.csv.",
+        "status": "ambiguous",
+        "analysis": "В данных есть пара 002/S1, где в assignments.csv статус неизвестен (пустое значение), а в checkins.csv указан 1. Словарь определяет пустое значение как неизвестное, но критерий требует при «конфликте» сохранять «исходное значение» и указывать обе записи. Не определено, считается ли неизвестное значение конфликтом с подтверждённым статусом и какой источник является «исходным». Это может привести к разной интерпретации и оценке раздела сверки.",
+        "evidence": [
+          {
+            "file": "assignments.csv",
+            "line": 3,
+            "quote": "002,S1,",
+            "source_sha256": "d22c19f01551f69c2a878d5d47c30b4560a35e0e433ccf73d0786501d1991513"
+          },
+          {
+            "file": "checkins.csv",
+            "line": 3,
+            "quote": "C2,002,S1,1",
+            "source_sha256": "87c14a3cfcb8e2fd8669ba371231987f71ebdc6c3d57d39704d1b3a45288f9d6"
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 3,
+            "quote": "assignments.csv: volunteer_id — строка с ведущими нулями; shift_id — идентификатор смены; attended — 0, 1 или пустое неизвестное значение.",
+            "source_sha256": "731d1eb76154a20d8d9837bef20f1dba77a73a8dfc80c585b0e58824d0d3a7d6"
+          },
+          {
+            "file": "rubric.md",
+            "line": 7,
+            "quote": "| Сверка участия | 25 | Использовать полный ключ volunteer_id и shift_id. При конфликте сохранить исходное значение и указать обе записи. |",
+            "source_sha256": "33e0d0d04974847fe0e5d952c7fa9ad6f543ebd39e0ed2f8026f12dd406ad3ec"
+          }
+        ],
+        "missing_materials": [],
+        "action": "Явно определить, является ли пустой attended в assignments.csv конфликтом с подтверждённым checkin, и при конфликте назвать источник, значение которого сохраняется как исходное.",
+        "question": "Следует ли для пары с неизвестным attended в assignments.csv и подтверждённым attended в checkins.csv считать запись сверенной без конфликта, и какой файл имеет приоритет при настоящем несовпадении 0 и 1?",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null,
+        "citation_validation": "exact_text_and_source_hash"
+      }
+    ],
+    "grounding_audits": [
+      {
+        "stage": "verification",
+        "decisions": [
+          {
+            "analysis_verdict": "revise",
+            "action_ok": false,
+            "wording_ok": false,
+            "reason": "Несоответствие в описании поля обосновано: словарь называет attended «подтверждённым участием», но отдельно определяет 0 как подтверждённое неучастие, и в checkins есть такая запись. Однако ни действие, ни предлагаемая замена не обоснованы в части утверждения, что именно 1 означает участие и что для checkins нормативно заданы оба значения 0 и 1: в предоставленных фрагментах это соответствие для checkins прямо не задано. Безопасная правка должна как минимум добавить, что 0 означает подтверждённое неучастие, не приписывая 1 неподтверждённую семантику.",
+            "evidence": [
+              {
+                "file": "data_dictionary.md",
+                "line": 5,
+                "quote": "checkins.csv: checkin_id — номер записи, volunteer_id и shift_id — полный ключ, attended — подтверждённое участие. Реестр частичный. По полному ключу гарантируется ровно одна запись."
+              },
+              {
+                "file": "data_dictionary.md",
+                "line": 9,
+                "quote": "Значение 0 — подтверждённое неучастие, а не пропуск. Данные полностью синтетические."
+              },
+              {
+                "file": "checkins.csv",
+                "line": 4,
+                "quote": "C4,003,S2,0"
+              }
+            ],
+            "index": 0,
+            "model": "gpt-5.6-terra"
+          },
+          {
+            "analysis_verdict": "supported",
+            "action_ok": true,
+            "wording_ok": true,
+            "reason": "Кандидат корректно фиксирует неустранённую неоднозначность. Для одной пары полный ключ совпадает, но attended в assignments неизвестен, а в checkins равен 1. Словарь определяет пустое значение как неизвестное, тогда как критерий предписывает действия лишь «при конфликте» и не определяет ни то, является ли такая пара конфликтом, ни источник «исходного значения». Вопрос сформулирован условно и не утверждает, что конфликт или приоритет уже установлены. Предлагаемая мера требует решения организатора, а не выдумывает правило.",
+            "evidence": [
+              {
+                "file": "assignments.csv",
+                "line": 3,
+                "quote": "002,S1,"
+              },
+              {
+                "file": "checkins.csv",
+                "line": 3,
+                "quote": "C2,002,S1,1"
+              },
+              {
+                "file": "data_dictionary.md",
+                "line": 3,
+                "quote": "assignments.csv: volunteer_id — строка с ведущими нулями; shift_id — идентификатор смены; attended — 0, 1 или пустое неизвестное значение."
+              },
+              {
+                "file": "rubric.md",
+                "line": 7,
+                "quote": "| Сверка участия | 25 | Использовать полный ключ volunteer_id и shift_id. При конфликте сохранить исходное значение и указать обе записи. |"
+              }
+            ],
+            "index": 1,
+            "model": "gpt-5.6-terra"
+          }
+        ]
+      },
+      {
+        "stage": "correction_verification",
+        "original_indexes": [
+          0
+        ],
+        "decisions": [
+          {
+            "analysis_verdict": "supported",
+            "action_ok": true,
+            "wording_ok": true,
+            "reason": "В словаре поле attended без оговорок описано как «подтверждённое участие», тогда как отдельное правило устанавливает, что значение 0 означает подтверждённое неучастие. В полном checkins.csv действительно имеется запись со значением 0, поэтому это не исключительно гипотетический случай. Кандидат корректно не приписывает значению 1 неподтверждённую явную семантику и предлагает ограниченное исправление описания поля.",
+            "evidence": [
+              {
+                "file": "data_dictionary.md",
+                "line": 5,
+                "quote": "checkins.csv: checkin_id — номер записи, volunteer_id и shift_id — полный ключ, attended — подтверждённое участие. Реестр частичный. По полному ключу гарантируется ровно одна запись."
+              },
+              {
+                "file": "data_dictionary.md",
+                "line": 9,
+                "quote": "Значение 0 — подтверждённое неучастие, а не пропуск. Данные полностью синтетические."
+              },
+              {
+                "file": "checkins.csv",
+                "line": 4,
+                "quote": "C4,003,S2,0"
+              }
+            ],
+            "index": 0,
+            "model": "gpt-5.6-terra"
+          }
+        ]
+      }
+    ],
+    "unresolved_count": 0,
+    "verification_error": null
+  },
+  "model_calls": 4,
+  "final_validation_errors": [],
+  "revision": 0,
+  "drafts": [],
+  "model_policy": {
+    "analysis": "gpt-5.6-terra",
+    "verification": "gpt-5.6-terra",
+    "correction": "gpt-5.6-terra",
+    "max_correction_rounds": 1
+  }
+}

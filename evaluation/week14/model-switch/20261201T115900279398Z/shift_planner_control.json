@@ -1,0 +1,1160 @@
+{
+  "case_id": "shift_planner_control",
+  "run_id": "6d166567942b435aabeff1d60939bc1e",
+  "model": "gpt-5.6-luna",
+  "stop_reason": "model_finished",
+  "outcome": {
+    "status": "checked",
+    "scope": "cross_document_review",
+    "document_checks": [
+      {
+        "category": "requirement",
+        "requirement": "Построить оптимальное расписание в CSV с соблюдением доступности, навыков, вместимости и ограничения не более одной смены на участника в день; показать численное значение целевой функции.",
+        "status": "supported",
+        "analysis": "Требование проверяемо на предоставленных входах: availability.csv содержит доступность всех трёх волонтёров для обеих смен, skills.csv содержит для каждого из них общий навык, а shifts.csv задаёт день и вместимость обеих смен. Обе смены относятся к одному дню, поэтому ограничение одной смены на участника за день однозначно применимо. Число участников ограничивает максимум заполненных мест, а доступность и вместимости позволяют проверить достижимость этого максимума; численное значение можно привести в пояснении метода без отдельной колонки в CSV.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 4,
+            "quote": "Команда должна разработать оптимальное расписание волонтёров: назначить каждого максимум на одну смену в день, соблюдая доступность, требуемые навыки и вместимость смен. Цель: максимизировать число заполненных мест, по одному назначению участника за день, с соблюдением доступности и вместимости. Для всех смен достаточно общего навыка, которым обладают все участники из skills.csv. При равном числе заполненных мест допустим любой вариант. Оптимальность нужно доказать численным значением этой функции."
+          },
+          {
+            "file": "brief.md",
+            "line": 6,
+            "quote": "Доступность участников и их навыки содержатся в availability.csv и skills.csv; эти файлы являются обязательными входами."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 7,
+            "quote": "shifts.csv: shift_id, day, capacity — вместимость. Таблица не содержит доступности или навыков отдельных участников."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 11,
+            "quote": "availability.csv: available=1 означает доступность для смены, 0 — недоступность. skills.csv: general означает общий навык, достаточный для всех смен. Список волонтёров полный для текущего MVP."
+          },
+          {
+            "file": "availability.csv",
+            "line": 1,
+            "quote": "volunteer_id,shift_id,available"
+          },
+          {
+            "file": "availability.csv",
+            "line": 2,
+            "quote": "001,S1,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 3,
+            "quote": "001,S2,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 4,
+            "quote": "002,S1,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 5,
+            "quote": "002,S2,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 6,
+            "quote": "003,S1,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 7,
+            "quote": "003,S2,1"
+          },
+          {
+            "file": "skills.csv",
+            "line": 1,
+            "quote": "volunteer_id,skill"
+          },
+          {
+            "file": "skills.csv",
+            "line": 2,
+            "quote": "001,general"
+          },
+          {
+            "file": "skills.csv",
+            "line": 3,
+            "quote": "002,general"
+          },
+          {
+            "file": "skills.csv",
+            "line": 4,
+            "quote": "003,general"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 1,
+            "quote": "shift_id,day,capacity"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 2,
+            "quote": "S1,2026-12-01,2"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 3,
+            "quote": "S2,2026-12-01,2"
+          }
+        ],
+        "missing_materials": [],
+        "action": "Сохранить в rubric.md проверку допустимости расписания по этим входам и требование численно указать значение целевой функции в пояснении метода.",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null,
+        "candidate_id": "C001",
+        "review_stage": "requirements",
+        "review_stages": [
+          "requirements"
+        ]
+      },
+      {
+        "category": "requirement",
+        "requirement": "Сопоставить выданные назначения с checkins.csv по полному ключу volunteer_id и shift_id; при конфликте сохранить исходное значение и указать обе записи.",
+        "status": "supported",
+        "analysis": "Процедура имеет необходимые поля в обоих наборах: assignments.csv и checkins.csv содержат volunteer_id и shift_id, а также attended. Документация явно определяет эти два поля как полный ключ checkins.csv и описывает частичность реестра, поэтому отсутствие строки нельзя трактовать как неучастие. Для предоставленных записей сопоставление выполнимо: присутствуют пары 001/S1, 002/S1 и 003/S2 в обоих файлах; значения assignment 002/S1 пустое, а check-in подтверждён, что позволяет сохранить исходное значение и зафиксировать обе записи в объяснении. Отдельная колонка результата не нужна, поскольку бриф требует пояснение метода.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 8,
+            "quote": "Сдать только CSV с колонками volunteer_id, shift_id и пояснение метода. Дашборд в текущем MVP не требуется."
+          },
+          {
+            "file": "rubric.md",
+            "line": 7,
+            "quote": "| Сверка участия | 25 | Использовать полный ключ volunteer_id и shift_id. При конфликте сохранить исходное значение и указать обе записи. |"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 1,
+            "quote": "volunteer_id,shift_id,attended"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 2,
+            "quote": "001,S1,1"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 3,
+            "quote": "002,S1,"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 4,
+            "quote": "003,S2,0"
+          },
+          {
+            "file": "checkins.csv",
+            "line": 1,
+            "quote": "checkin_id,volunteer_id,shift_id,attended"
+          },
+          {
+            "file": "checkins.csv",
+            "line": 2,
+            "quote": "C1,001,S1,1"
+          },
+          {
+            "file": "checkins.csv",
+            "line": 3,
+            "quote": "C2,002,S1,1"
+          },
+          {
+            "file": "checkins.csv",
+            "line": 4,
+            "quote": "C4,003,S2,0"
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 3,
+            "quote": "assignments.csv: volunteer_id — строка с ведущими нулями; shift_id — идентификатор смены; attended — 0, 1 или пустое неизвестное значение."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 5,
+            "quote": "checkins.csv: checkin_id — номер записи, volunteer_id и shift_id — полный ключ, attended — подтверждённое участие. Реестр частичный. По полному ключу гарантируется ровно одна запись."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 9,
+            "quote": "Значение 0 — подтверждённое неучастие, а не пропуск. Данные полностью синтетические."
+          },
+          {
+            "file": "brief.md",
+            "line": 10,
+            "quote": "Сопоставление уже выданных назначений с checkins.csv выполняется по volunteer_id и shift_id. Реестр частичный; отсутствие подтверждения не доказывает неучастие. Неоднозначные записи нужно оставить для проверки организатора."
+          }
+        ],
+        "missing_materials": [],
+        "action": "При проверке принимать пояснение метода как место для указания исходного и сопоставленного значения; не считать отсутствие записи в частичном checkins.csv доказательством неучастия.",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null,
+        "candidate_id": "C002",
+        "review_stage": "requirements",
+        "review_stages": [
+          "requirements",
+          "examples",
+          "consistency"
+        ]
+      },
+      {
+        "category": "requirement",
+        "requirement": "Итоговое расписание должно быть оптимальным по числу заполненных мест при соблюдении доступности, навыков, вместимости и ограничения не более одной смены на участника в день.",
+        "status": "supported",
+        "analysis": "Пример assignments.csv назначает 001 и 002 на S1 и 003 на S2. Все три назначения имеют available=1, все волонтёры обладают general, обе смены относятся к одному дню, а вместимость каждой равна 2. Заполнено 3 места; это верхняя граница для трёх волонтёров, поэтому численное значение целевой функции для данного примера равно 3 и план оптимален.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 4,
+            "quote": "Команда должна разработать оптимальное расписание волонтёров: назначить каждого максимум на одну смену в день, соблюдая доступность, требуемые навыки и вместимость смен. Цель: максимизировать число заполненных мест, по одному назначению участника за день, с соблюдением доступности и вместимости. Для всех смен достаточно общего навыка, которым обладают все участники из skills.csv. При равном числе заполненных мест допустим любой вариант. Оптимальность нужно доказать численным значением этой функции."
+          },
+          {
+            "file": "brief.md",
+            "line": 6,
+            "quote": "Доступность участников и их навыки содержатся в availability.csv и skills.csv; эти файлы являются обязательными входами."
+          },
+          {
+            "file": "assignments.csv",
+            "line": 2,
+            "quote": "001,S1,1"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 3,
+            "quote": "002,S1,"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 4,
+            "quote": "003,S2,0"
+          },
+          {
+            "file": "availability.csv",
+            "line": 2,
+            "quote": "001,S1,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 4,
+            "quote": "002,S1,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 7,
+            "quote": "003,S2,1"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 2,
+            "quote": "S1,2026-12-01,2"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 3,
+            "quote": "S2,2026-12-01,2"
+          },
+          {
+            "file": "skills.csv",
+            "line": 2,
+            "quote": "001,general"
+          },
+          {
+            "file": "skills.csv",
+            "line": 3,
+            "quote": "002,general"
+          },
+          {
+            "file": "skills.csv",
+            "line": 4,
+            "quote": "003,general"
+          }
+        ],
+        "missing_materials": [],
+        "action": "В проверке примера зафиксировать значение целевой функции 3 и проверить ограничения по приведённым строкам.",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null,
+        "candidate_id": "C003",
+        "review_stage": "examples",
+        "review_stages": [
+          "examples"
+        ]
+      }
+    ],
+    "coverage": {
+      "assignments.csv": "read",
+      "availability.csv": "read",
+      "brief.md": "read",
+      "checkins.csv": "read",
+      "data_dictionary.md": "read",
+      "rubric.md": "read",
+      "shifts.csv": "read",
+      "skills.csv": "read"
+    },
+    "publication_ready": false,
+    "export_eligible": false,
+    "drafts": [],
+    "issue_count": 0,
+    "supported_count": 3,
+    "review_stages": [
+      {
+        "id": "requirements",
+        "title": "Требования и доступные данные",
+        "state": "completed",
+        "candidate_ids": [
+          "C001",
+          "C002"
+        ],
+        "runtime_constraint_findings": 0,
+        "visible_files": [
+          "assignments.csv",
+          "availability.csv",
+          "brief.md",
+          "checkins.csv",
+          "data_dictionary.md",
+          "rubric.md",
+          "shifts.csv",
+          "skills.csv"
+        ],
+        "visible_passages": 44
+      },
+      {
+        "id": "examples",
+        "title": "Примеры и ограничения",
+        "state": "completed",
+        "candidate_ids": [
+          "C003",
+          "C004"
+        ],
+        "runtime_constraint_findings": 0,
+        "visible_files": [
+          "assignments.csv",
+          "availability.csv",
+          "brief.md",
+          "checkins.csv",
+          "data_dictionary.md",
+          "rubric.md",
+          "shifts.csv",
+          "skills.csv"
+        ],
+        "visible_passages": 44
+      },
+      {
+        "id": "consistency",
+        "title": "Согласованность источников",
+        "state": "completed",
+        "candidate_ids": [
+          "C005",
+          "C006"
+        ],
+        "runtime_constraint_findings": 0,
+        "visible_files": [
+          "assignments.csv",
+          "availability.csv",
+          "brief.md",
+          "checkins.csv",
+          "data_dictionary.md",
+          "rubric.md",
+          "shifts.csv",
+          "skills.csv"
+        ],
+        "visible_passages": 44
+      }
+    ],
+    "candidate_checks": [
+      {
+        "category": "requirement",
+        "requirement": "Построить оптимальное расписание в CSV с соблюдением доступности, навыков, вместимости и ограничения не более одной смены на участника в день; показать численное значение целевой функции.",
+        "status": "supported",
+        "analysis": "Требование проверяемо на предоставленных входах: availability.csv содержит доступность всех трёх волонтёров для обеих смен, skills.csv содержит для каждого из них общий навык, а shifts.csv задаёт день и вместимость обеих смен. Обе смены относятся к одному дню, поэтому ограничение одной смены на участника за день однозначно применимо. Число участников ограничивает максимум заполненных мест, а доступность и вместимости позволяют проверить достижимость этого максимума; численное значение можно привести в пояснении метода без отдельной колонки в CSV.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 4,
+            "quote": "Команда должна разработать оптимальное расписание волонтёров: назначить каждого максимум на одну смену в день, соблюдая доступность, требуемые навыки и вместимость смен. Цель: максимизировать число заполненных мест, по одному назначению участника за день, с соблюдением доступности и вместимости. Для всех смен достаточно общего навыка, которым обладают все участники из skills.csv. При равном числе заполненных мест допустим любой вариант. Оптимальность нужно доказать численным значением этой функции."
+          },
+          {
+            "file": "brief.md",
+            "line": 6,
+            "quote": "Доступность участников и их навыки содержатся в availability.csv и skills.csv; эти файлы являются обязательными входами."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 7,
+            "quote": "shifts.csv: shift_id, day, capacity — вместимость. Таблица не содержит доступности или навыков отдельных участников."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 11,
+            "quote": "availability.csv: available=1 означает доступность для смены, 0 — недоступность. skills.csv: general означает общий навык, достаточный для всех смен. Список волонтёров полный для текущего MVP."
+          },
+          {
+            "file": "availability.csv",
+            "line": 1,
+            "quote": "volunteer_id,shift_id,available"
+          },
+          {
+            "file": "availability.csv",
+            "line": 2,
+            "quote": "001,S1,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 3,
+            "quote": "001,S2,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 4,
+            "quote": "002,S1,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 5,
+            "quote": "002,S2,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 6,
+            "quote": "003,S1,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 7,
+            "quote": "003,S2,1"
+          },
+          {
+            "file": "skills.csv",
+            "line": 1,
+            "quote": "volunteer_id,skill"
+          },
+          {
+            "file": "skills.csv",
+            "line": 2,
+            "quote": "001,general"
+          },
+          {
+            "file": "skills.csv",
+            "line": 3,
+            "quote": "002,general"
+          },
+          {
+            "file": "skills.csv",
+            "line": 4,
+            "quote": "003,general"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 1,
+            "quote": "shift_id,day,capacity"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 2,
+            "quote": "S1,2026-12-01,2"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 3,
+            "quote": "S2,2026-12-01,2"
+          }
+        ],
+        "missing_materials": [],
+        "action": "Сохранить в rubric.md проверку допустимости расписания по этим входам и требование численно указать значение целевой функции в пояснении метода.",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null,
+        "candidate_id": "C001",
+        "review_stage": "requirements"
+      },
+      {
+        "category": "requirement",
+        "requirement": "Сопоставить выданные назначения с checkins.csv по полному ключу volunteer_id и shift_id; при конфликте сохранить исходное значение и указать обе записи.",
+        "status": "supported",
+        "analysis": "Процедура имеет необходимые поля в обоих наборах: assignments.csv и checkins.csv содержат volunteer_id и shift_id, а также attended. Документация явно определяет эти два поля как полный ключ checkins.csv и описывает частичность реестра, поэтому отсутствие строки нельзя трактовать как неучастие. Для предоставленных записей сопоставление выполнимо: присутствуют пары 001/S1, 002/S1 и 003/S2 в обоих файлах; значения assignment 002/S1 пустое, а check-in подтверждён, что позволяет сохранить исходное значение и зафиксировать обе записи в объяснении. Отдельная колонка результата не нужна, поскольку бриф требует пояснение метода.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 8,
+            "quote": "Сдать только CSV с колонками volunteer_id, shift_id и пояснение метода. Дашборд в текущем MVP не требуется."
+          },
+          {
+            "file": "rubric.md",
+            "line": 7,
+            "quote": "| Сверка участия | 25 | Использовать полный ключ volunteer_id и shift_id. При конфликте сохранить исходное значение и указать обе записи. |"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 1,
+            "quote": "volunteer_id,shift_id,attended"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 2,
+            "quote": "001,S1,1"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 3,
+            "quote": "002,S1,"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 4,
+            "quote": "003,S2,0"
+          },
+          {
+            "file": "checkins.csv",
+            "line": 1,
+            "quote": "checkin_id,volunteer_id,shift_id,attended"
+          },
+          {
+            "file": "checkins.csv",
+            "line": 2,
+            "quote": "C1,001,S1,1"
+          },
+          {
+            "file": "checkins.csv",
+            "line": 3,
+            "quote": "C2,002,S1,1"
+          },
+          {
+            "file": "checkins.csv",
+            "line": 4,
+            "quote": "C4,003,S2,0"
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 3,
+            "quote": "assignments.csv: volunteer_id — строка с ведущими нулями; shift_id — идентификатор смены; attended — 0, 1 или пустое неизвестное значение."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 5,
+            "quote": "checkins.csv: checkin_id — номер записи, volunteer_id и shift_id — полный ключ, attended — подтверждённое участие. Реестр частичный. По полному ключу гарантируется ровно одна запись."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 9,
+            "quote": "Значение 0 — подтверждённое неучастие, а не пропуск. Данные полностью синтетические."
+          }
+        ],
+        "missing_materials": [],
+        "action": "При проверке принимать пояснение метода как место для указания исходного и сопоставленного значения; не считать отсутствие записи в частичном checkins.csv доказательством неучастия.",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null,
+        "candidate_id": "C002",
+        "review_stage": "requirements"
+      },
+      {
+        "category": "requirement",
+        "requirement": "Итоговое расписание должно быть оптимальным по числу заполненных мест при соблюдении доступности, навыков, вместимости и ограничения не более одной смены на участника в день.",
+        "status": "supported",
+        "analysis": "Пример assignments.csv назначает 001 и 002 на S1 и 003 на S2. Все три назначения имеют available=1, все волонтёры обладают general, обе смены относятся к одному дню, а вместимость каждой равна 2. Заполнено 3 места; это верхняя граница для трёх волонтёров, поэтому численное значение целевой функции для данного примера равно 3 и план оптимален.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 4,
+            "quote": "Команда должна разработать оптимальное расписание волонтёров: назначить каждого максимум на одну смену в день, соблюдая доступность, требуемые навыки и вместимость смен. Цель: максимизировать число заполненных мест, по одному назначению участника за день, с соблюдением доступности и вместимости. Для всех смен достаточно общего навыка, которым обладают все участники из skills.csv. При равном числе заполненных мест допустим любой вариант. Оптимальность нужно доказать численным значением этой функции."
+          },
+          {
+            "file": "brief.md",
+            "line": 6,
+            "quote": "Доступность участников и их навыки содержатся в availability.csv и skills.csv; эти файлы являются обязательными входами."
+          },
+          {
+            "file": "assignments.csv",
+            "line": 2,
+            "quote": "001,S1,1"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 3,
+            "quote": "002,S1,"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 4,
+            "quote": "003,S2,0"
+          },
+          {
+            "file": "availability.csv",
+            "line": 2,
+            "quote": "001,S1,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 4,
+            "quote": "002,S1,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 7,
+            "quote": "003,S2,1"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 2,
+            "quote": "S1,2026-12-01,2"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 3,
+            "quote": "S2,2026-12-01,2"
+          },
+          {
+            "file": "skills.csv",
+            "line": 2,
+            "quote": "001,general"
+          },
+          {
+            "file": "skills.csv",
+            "line": 3,
+            "quote": "002,general"
+          },
+          {
+            "file": "skills.csv",
+            "line": 4,
+            "quote": "003,general"
+          }
+        ],
+        "missing_materials": [],
+        "action": "В проверке примера зафиксировать значение целевой функции 3 и проверить ограничения по приведённым строкам.",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null,
+        "candidate_id": "C003",
+        "review_stage": "examples"
+      },
+      {
+        "category": "requirement",
+        "requirement": "Сверка назначения с checkins.csv должна выполняться по полному ключу volunteer_id и shift_id; отсутствие подтверждения не следует трактовать как неучастие.",
+        "status": "supported",
+        "analysis": "Для 001/S1 и 003/S2 в assignments.csv и checkins.csv значения attended совпадают соответственно как 1 и 0. Для 002/S1 в assignment значение пустое, а в checkins.csv указано 1; это не конфликт со значением 0 или 1 в assignment, поскольку словарь определяет пустое значение как неизвестное. Пример не утверждает неучастие только из-за отсутствия записи check-in.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 10,
+            "quote": "Сопоставление уже выданных назначений с checkins.csv выполняется по volunteer_id и shift_id. Реестр частичный; отсутствие подтверждения не доказывает неучастие. Неоднозначные записи нужно оставить для проверки организатора."
+          },
+          {
+            "file": "rubric.md",
+            "line": 7,
+            "quote": "| Сверка участия | 25 | Использовать полный ключ volunteer_id и shift_id. При конфликте сохранить исходное значение и указать обе записи. |"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 2,
+            "quote": "001,S1,1"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 3,
+            "quote": "002,S1,"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 4,
+            "quote": "003,S2,0"
+          },
+          {
+            "file": "checkins.csv",
+            "line": 2,
+            "quote": "C1,001,S1,1"
+          },
+          {
+            "file": "checkins.csv",
+            "line": 3,
+            "quote": "C2,002,S1,1"
+          },
+          {
+            "file": "checkins.csv",
+            "line": 4,
+            "quote": "C4,003,S2,0"
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 3,
+            "quote": "assignments.csv: volunteer_id — строка с ведущими нулями; shift_id — идентификатор смены; attended — 0, 1 или пустое неизвестное значение."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 5,
+            "quote": "checkins.csv: checkin_id — номер записи, volunteer_id и shift_id — полный ключ, attended — подтверждённое участие. Реестр частичный. По полному ключу гарантируется ровно одна запись."
+          }
+        ],
+        "missing_materials": [],
+        "action": "При сверке сохранять пустое значение 002/S1 как неизвестное, а совпадающие записи 001/S1 и 003/S2 сопоставлять по обоим полям ключа.",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null,
+        "candidate_id": "C004",
+        "review_stage": "examples"
+      },
+      {
+        "category": "requirement",
+        "requirement": "План должен учитывать доступность, навыки, вместимость смен и ограничение не более одной смены на участника в день.",
+        "status": "supported",
+        "analysis": "Требование брифа имеет необходимые входы: в shifts.csv заданы смены, дни и вместимость; для всех трёх волонтёров присутствует общий навык general, а пары доступности покрывают S1 и S2. В предоставленном срезе назначения ссылаются на существующих волонтёров и смены.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 4,
+            "quote": "Команда должна разработать оптимальное расписание волонтёров: назначить каждого максимум на одну смену в день, соблюдая доступность, требуемые навыки и вместимость смен. Цель: максимизировать число заполненных мест, по одному назначению участника за день, с соблюдением доступности и вместимости. Для всех смен достаточно общего навыка, которым обладают все участники из skills.csv. При равном числе заполненных мест допустим любой вариант. Оптимальность нужно доказать численным значением этой функции."
+          },
+          {
+            "file": "assignments.csv",
+            "line": 2,
+            "quote": "001,S1,1"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 4,
+            "quote": "003,S2,0"
+          },
+          {
+            "file": "availability.csv",
+            "line": 2,
+            "quote": "001,S1,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 5,
+            "quote": "002,S2,1"
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 7,
+            "quote": "shifts.csv: shift_id, day, capacity — вместимость. Таблица не содержит доступности или навыков отдельных участников."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 11,
+            "quote": "availability.csv: available=1 означает доступность для смены, 0 — недоступность. skills.csv: general означает общий навык, достаточный для всех смен. Список волонтёров полный для текущего MVP."
+          },
+          {
+            "file": "skills.csv",
+            "line": 2,
+            "quote": "001,general"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 2,
+            "quote": "S1,2026-12-01,2"
+          }
+        ],
+        "missing_materials": [],
+        "action": "Сохранить эти входы и проверять ограничения по ним при оценке расписания.",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null,
+        "candidate_id": "C005",
+        "review_stage": "consistency"
+      },
+      {
+        "category": "requirement",
+        "requirement": "Сверка участия должна выполняться по полному ключу volunteer_id и shift_id; неоднозначные записи не следует интерпретировать как неучастие.",
+        "status": "supported",
+        "analysis": "Требование согласовано между брифом и рубрикой. Все три записи checkins.csv имеют пары volunteer_id и shift_id, которые присутствуют среди назначений; словарь явно определяет эту пару как полный ключ и гарантирует ровно одну запись checkins на ключ. Значение 0 отдельно определено как подтверждённое неучастие, а пустое значение в assignments — как неизвестное, поэтому эти состояния различимы.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 10,
+            "quote": "Сопоставление уже выданных назначений с checkins.csv выполняется по volunteer_id и shift_id. Реестр частичный; отсутствие подтверждения не доказывает неучастие. Неоднозначные записи нужно оставить для проверки организатора."
+          },
+          {
+            "file": "rubric.md",
+            "line": 7,
+            "quote": "| Сверка участия | 25 | Использовать полный ключ volunteer_id и shift_id. При конфликте сохранить исходное значение и указать обе записи. |"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 2,
+            "quote": "001,S1,1"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 4,
+            "quote": "003,S2,0"
+          },
+          {
+            "file": "checkins.csv",
+            "line": 2,
+            "quote": "C1,001,S1,1"
+          },
+          {
+            "file": "checkins.csv",
+            "line": 4,
+            "quote": "C4,003,S2,0"
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 3,
+            "quote": "assignments.csv: volunteer_id — строка с ведущими нулями; shift_id — идентификатор смены; attended — 0, 1 или пустое неизвестное значение."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 5,
+            "quote": "checkins.csv: checkin_id — номер записи, volunteer_id и shift_id — полный ключ, attended — подтверждённое участие. Реестр частичный. По полному ключу гарантируется ровно одна запись."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 9,
+            "quote": "Значение 0 — подтверждённое неучастие, а не пропуск. Данные полностью синтетические."
+          }
+        ],
+        "missing_materials": [],
+        "action": "Сохранить проверку по составному ключу и отдельно отображать исходные значения при выявлении конфликта.",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false,
+        "proposal_warning": null,
+        "candidate_id": "C006",
+        "review_stage": "consistency"
+      }
+    ],
+    "audit_decisions": [
+      {
+        "candidate_id": "C001",
+        "decision": "keep",
+        "reason": "Сравнение обосновано: исходные материалы задают все ограничения и целевую функцию, а предоставленные availability.csv, skills.csv и shifts.csv позволяют проверить допустимость расписания и численно подтвердить результат. Пояснение метода прямо разрешено как место для численного доказательства; отдельная колонка для этого не требуется.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 4,
+            "quote": "Команда должна разработать оптимальное расписание волонтёров: назначить каждого максимум на одну смену в день, соблюдая доступность, требуемые навыки и вместимость смен. Цель: максимизировать число заполненных мест, по одному назначению участника за день, с соблюдением доступности и вместимости. Для всех смен достаточно общего навыка, которым обладают все участники из skills.csv. При равном числе заполненных мест допустим любой вариант. Оптимальность нужно доказать численным значением этой функции."
+          },
+          {
+            "file": "brief.md",
+            "line": 6,
+            "quote": "Доступность участников и их навыки содержатся в availability.csv и skills.csv; эти файлы являются обязательными входами."
+          },
+          {
+            "file": "brief.md",
+            "line": 8,
+            "quote": "Сдать только CSV с колонками volunteer_id, shift_id и пояснение метода. Дашборд в текущем MVP не требуется."
+          },
+          {
+            "file": "availability.csv",
+            "line": 2,
+            "quote": "001,S1,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 3,
+            "quote": "001,S2,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 4,
+            "quote": "002,S1,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 5,
+            "quote": "002,S2,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 6,
+            "quote": "003,S1,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 7,
+            "quote": "003,S2,1"
+          },
+          {
+            "file": "skills.csv",
+            "line": 2,
+            "quote": "001,general"
+          },
+          {
+            "file": "skills.csv",
+            "line": 3,
+            "quote": "002,general"
+          },
+          {
+            "file": "skills.csv",
+            "line": 4,
+            "quote": "003,general"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 2,
+            "quote": "S1,2026-12-01,2"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 3,
+            "quote": "S2,2026-12-01,2"
+          }
+        ],
+        "duplicate_of": null
+      },
+      {
+        "candidate_id": "C002",
+        "decision": "keep",
+        "reason": "Требование и его выполнимость подтверждены: оба файла содержат поля volunteer_id и shift_id, словарь определяет их как полный ключ checkins.csv и отдельно фиксирует частичность реестра. Материалы также задают правило обработки конфликта — сохранить исходное значение и указать обе записи.",
+        "evidence": [
+          {
+            "file": "rubric.md",
+            "line": 7,
+            "quote": "| Сверка участия | 25 | Использовать полный ключ volunteer_id и shift_id. При конфликте сохранить исходное значение и указать обе записи. |"
+          },
+          {
+            "file": "brief.md",
+            "line": 8,
+            "quote": "Сдать только CSV с колонками volunteer_id, shift_id и пояснение метода. Дашборд в текущем MVP не требуется."
+          },
+          {
+            "file": "assignments.csv",
+            "line": 1,
+            "quote": "volunteer_id,shift_id,attended"
+          },
+          {
+            "file": "checkins.csv",
+            "line": 1,
+            "quote": "checkin_id,volunteer_id,shift_id,attended"
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 3,
+            "quote": "assignments.csv: volunteer_id — строка с ведущими нулями; shift_id — идентификатор смены; attended — 0, 1 или пустое неизвестное значение."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 5,
+            "quote": "checkins.csv: checkin_id — номер записи, volunteer_id и shift_id — полный ключ, attended — подтверждённое участие. Реестр частичный. По полному ключу гарантируется ровно одна запись."
+          }
+        ],
+        "duplicate_of": null
+      },
+      {
+        "candidate_id": "C003",
+        "decision": "keep",
+        "reason": "Это отдельная проверка конкретного примера, а не только повторение требования. В assignments.csv указаны три назначения; все они доступны, имеют допустимый общий навык, относятся к двум сменам одного дня, а вместимость каждой смены равна 2. При ограничении одной смены на участника верхняя граница составляет три назначения, поэтому значение целевой функции 3 действительно оптимально для приведённого примера.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 4,
+            "quote": "Команда должна разработать оптимальное расписание волонтёров: назначить каждого максимум на одну смену в день, соблюдая доступность, требуемые навыки и вместимость смен. Цель: максимизировать число заполненных мест, по одному назначению участника за день, с соблюдением доступности и вместимости. Для всех смен достаточно общего навыка, которым обладают все участники из skills.csv. При равном числе заполненных мест допустим любой вариант. Оптимальность нужно доказать численным значением этой функции."
+          },
+          {
+            "file": "assignments.csv",
+            "line": 2,
+            "quote": "001,S1,1"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 3,
+            "quote": "002,S1,"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 4,
+            "quote": "003,S2,0"
+          },
+          {
+            "file": "availability.csv",
+            "line": 2,
+            "quote": "001,S1,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 4,
+            "quote": "002,S1,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 7,
+            "quote": "003,S2,1"
+          },
+          {
+            "file": "skills.csv",
+            "line": 2,
+            "quote": "001,general"
+          },
+          {
+            "file": "skills.csv",
+            "line": 3,
+            "quote": "002,general"
+          },
+          {
+            "file": "skills.csv",
+            "line": 4,
+            "quote": "003,general"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 2,
+            "quote": "S1,2026-12-01,2"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 3,
+            "quote": "S2,2026-12-01,2"
+          }
+        ],
+        "duplicate_of": null
+      },
+      {
+        "candidate_id": "C004",
+        "decision": "duplicate",
+        "reason": "Кандидат проверяет тот же контроль сверки по полному ключу и обработки отсутствующих или неизвестных значений, что и C002, с тем же статусом supported. Нового самостоятельного вопроса он не добавляет.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 8,
+            "quote": "Сдать только CSV с колонками volunteer_id, shift_id и пояснение метода. Дашборд в текущем MVP не требуется."
+          },
+          {
+            "file": "rubric.md",
+            "line": 7,
+            "quote": "| Сверка участия | 25 | Использовать полный ключ volunteer_id и shift_id. При конфликте сохранить исходное значение и указать обе записи. |"
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 3,
+            "quote": "assignments.csv: volunteer_id — строка с ведущими нулями; shift_id — идентификатор смены; attended — 0, 1 или пустое неизвестное значение."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 5,
+            "quote": "checkins.csv: checkin_id — номер записи, volunteer_id и shift_id — полный ключ, attended — подтверждённое участие. Реестр частичный. По полному ключу гарантируется ровно одна запись."
+          }
+        ],
+        "duplicate_of": "C002"
+      },
+      {
+        "candidate_id": "C005",
+        "decision": "dismiss",
+        "reason": "Это общий повтор требования о допустимости расписания без самостоятельной проверки результата или выявления отдельного вопроса. Приведённые строки показывают лишь отдельные соответствия и не подтверждают заявленную проверку всех ограничений; тот же контроль уже обоснован конкретнее в C001.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 4,
+            "quote": "Команда должна разработать оптимальное расписание волонтёров: назначить каждого максимум на одну смену в день, соблюдая доступность, требуемые навыки и вместимость смен. Цель: максимизировать число заполненных мест, по одному назначению участника за день, с соблюдением доступности и вместимости. Для всех смен достаточно общего навыка, которым обладают все участники из skills.csv. При равном числе заполненных мест допустим любой вариант. Оптимальность нужно доказать численным значением этой функции."
+          },
+          {
+            "file": "assignments.csv",
+            "line": 2,
+            "quote": "001,S1,1"
+          },
+          {
+            "file": "assignments.csv",
+            "line": 4,
+            "quote": "003,S2,0"
+          },
+          {
+            "file": "availability.csv",
+            "line": 2,
+            "quote": "001,S1,1"
+          },
+          {
+            "file": "availability.csv",
+            "line": 5,
+            "quote": "002,S2,1"
+          },
+          {
+            "file": "skills.csv",
+            "line": 2,
+            "quote": "001,general"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 2,
+            "quote": "S1,2026-12-01,2"
+          }
+        ],
+        "duplicate_of": null
+      },
+      {
+        "candidate_id": "C006",
+        "decision": "duplicate",
+        "reason": "Кандидат охватывает тот же контроль сверки по составному ключу и различения подтверждённого неучастия, неизвестного значения и отсутствия записи, что и C002, с тем же статусом supported. Самостоятельного отличающегося требования нет.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 8,
+            "quote": "Сдать только CSV с колонками volunteer_id, shift_id и пояснение метода. Дашборд в текущем MVP не требуется."
+          },
+          {
+            "file": "rubric.md",
+            "line": 7,
+            "quote": "| Сверка участия | 25 | Использовать полный ключ volunteer_id и shift_id. При конфликте сохранить исходное значение и указать обе записи. |"
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 3,
+            "quote": "assignments.csv: volunteer_id — строка с ведущими нулями; shift_id — идентификатор смены; attended — 0, 1 или пустое неизвестное значение."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 5,
+            "quote": "checkins.csv: checkin_id — номер записи, volunteer_id и shift_id — полный ключ, attended — подтверждённое участие. Реестр частичный. По полному ключу гарантируется ровно одна запись."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 9,
+            "quote": "Значение 0 — подтверждённое неучастие, а не пропуск. Данные полностью синтетические."
+          }
+        ],
+        "duplicate_of": "C002"
+      }
+    ],
+    "limitations": [
+      "Наличие цитат проверено программно. Смысловые выводы и предложенные формулировки требуют оценки организатора.",
+      "Три предметные проверки и итоговый разбор не гарантируют обнаружение всех проблем.",
+      "Предложения не меняют документы и критерии автоматически."
+    ]
+  },
+  "final_validation_errors": [],
+  "model_calls": 4,
+  "revision": 0,
+  "drafts": []
+}

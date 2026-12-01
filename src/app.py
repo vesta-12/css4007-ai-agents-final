@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 from openai import APIError, OpenAI
 import streamlit as st
 
+from model_config import get_model, completion_options
 import bondscope
 import evidence
 
@@ -42,7 +43,7 @@ def main():
     st.set_page_config(page_title="BondScope · Проверка кейса", layout="wide")
     st.markdown(STYLE, unsafe_allow_html=True)
     load_dotenv(bondscope.ROOT / ".env")
-    model = os.getenv("LLM_MODEL") or "gpt-4.1-mini"
+    model = get_model()
     names = [item["file"] for item in bondscope.list_materials(bondscope.CASE)]
     folder = bondscope.ROOT / "cases" / bondscope.CASE
     version = (model, tuple((name, (folder / name).stat().st_mtime_ns) for name in names))

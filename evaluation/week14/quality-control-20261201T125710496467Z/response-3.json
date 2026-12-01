@@ -1,0 +1,42 @@
+{
+  "id": "chatcmpl-EqHieCjQV483mgrMrNTMC9qF2V8ef",
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "logprobs": null,
+      "message": {
+        "content": "{\"revisions\":{\"C000\":{\"category\":\"requirement\",\"requirement\":\"Трактовка пары «неизвестное attended в assignments.csv — подтверждённое участие в checkins.csv».\",\"status\":\"supported\",\"analysis\":\"Для пары 002/S1 исходное attended неизвестно, а в реестре есть подтверждённое участие. Однако это не доказывает дефект требований: бриф прямо предписывает оставлять неоднозначные записи для проверки организатора, а критерий воспроизводимости предусматривает список вопросов, на которые данных недостаточно. Поэтому из приведённых строк не следует обязанность заранее установить автоматическое правило или изменить критерий оценивания; случай может быть отражён как неразрешённый вопрос.\",\"evidence\":[\"assignments.csv:3\",\"checkins.csv:3\",\"data_dictionary.md:3\",\"data_dictionary.md:5\",\"brief.md:10\",\"rubric.md:7\",\"rubric.md:8\"],\"missing_materials\":[],\"action\":\"Если организатору нужна единообразная трактовка таких записей, он может отдельно уточнить, считать ли подтверждённый check-in уточнением неизвестного значения или конфликтом. Без такого уточнения участник может оставить запись для проверки организатора и указать вопрос в пояснении.\",\"question\":\"Следует ли считать подтверждённый check-in уточнением неизвестного attended либо конфликтом, к которому применяется правило о сохранении исходного значения и указании обеих записей?\",\"proposed_wording\":\"\",\"target_file\":null}}}",
+        "refusal": null,
+        "role": "assistant",
+        "annotations": [],
+        "audio": null,
+        "function_call": null,
+        "tool_calls": null
+      }
+    }
+  ],
+  "created": 1796129876,
+  "model": "gpt-5.6-terra",
+  "object": "chat.completion",
+  "moderation": null,
+  "service_tier": "default",
+  "system_fingerprint": null,
+  "usage": {
+    "completion_tokens": 565,
+    "prompt_tokens": 2975,
+    "total_tokens": 3540,
+    "completion_tokens_details": {
+      "accepted_prediction_tokens": 0,
+      "audio_tokens": 0,
+      "reasoning_tokens": 234,
+      "rejected_prediction_tokens": 0
+    },
+    "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 2972,
+      "cached_tokens": 0
+    }
+  },
+  "requested_model": "gpt-5.6-terra"
+}

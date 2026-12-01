@@ -9,6 +9,7 @@ Override the default model with LLM_MODEL.
 import argparse
 import getpass
 import json
+from model_config import get_model, completion_options
 import os
 from pathlib import Path
 
@@ -41,18 +42,8 @@ TOOL = {
 
 
 def list_materials(case_id):
-    if case_id not in (CASE, "attendance_demo"):
-        raise ValueError("Unknown case")
-    folder = ROOT / "cases" / case_id
-    if folder.resolve() != folder:
-        raise ValueError("Unexpected case directory")
-    return [
-        {"file": item.name, "role": ROLES.get(item.name, "participant attachment")}
-        for item in sorted(folder.iterdir())
-        if not item.is_symlink() and item.is_file()
-        and item.suffix.lower() in {".md", ".txt", ".csv", ".pdf"}
-        and not item.name.startswith(".")
-    ]
+    from case_catalog import list_case_materials
+    return list_case_materials(ROOT, case_id)
 
 
 def run(client, model):
@@ -63,7 +54,7 @@ def run(client, model):
     print(f"Model: {model}\nRequest: {QUESTION}")
     first = client.chat.completions.create(
         model=model, messages=messages, tools=[TOOL], tool_choice="auto",
-        parallel_tool_calls=False,
+        parallel_tool_calls=False, **completion_options(model, tools=True), timeout=120,
     )
     reply = first.choices[0].message
     if len(reply.tool_calls or []) != 1:
@@ -80,7 +71,7 @@ def run(client, model):
         {"role": "assistant", "tool_calls": [call.model_dump(exclude_none=True)]},
         {"role": "tool", "tool_call_id": call.id, "content": result},
     ])
-    final = client.chat.completions.create(model=model, messages=messages).choices[0].message.content
+    final = client.chat.completions.create(model=model, messages=messages, **completion_options(model), timeout=120).choices[0].message.content
     if not final or any(item["file"] not in final for item in inventory):
         raise ValueError("Incomplete inventory in final answer; inspect the tool result.")
     print(f"Final answer:\n{final}")
@@ -100,7 +91,7 @@ def main():
     if not key.strip():
         raise SystemExit("Missing API key")
     try:
-        run(OpenAI(api_key=key.strip(), timeout=30, max_retries=1), os.getenv("LLM_MODEL") or "gpt-4.1-mini")
+        run(OpenAI(api_key=key.strip(), timeout=30, max_retries=1), get_model())
     except APIError as exc:
         raise SystemExit(f"API request failed: {type(exc).__name__} (status {getattr(exc, 'status_code', None)})") from None
     except (ValueError, OSError) as exc:

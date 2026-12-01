@@ -1,0 +1,33 @@
+{
+  "kind": "development evaluation, not held-out",
+  "results": [
+    {
+      "case": "shift_planner",
+      "checks": {
+        "finished": true,
+        "not_publication_approval": true,
+        "no_applied_edits": true,
+        "missing_inputs": true,
+        "format_conflict": true,
+        "undefined_objective": true,
+        "uniqueness_violation": true,
+        "optional_scope_preserved": true,
+        "wording_proposal": true
+      },
+      "model": "gpt-4.1-mini",
+      "model_calls": 2
+    },
+    {
+      "case": "shift_planner_control",
+      "checks": {
+        "finished": true,
+        "not_publication_approval": true,
+        "no_applied_edits": true,
+        "no_false_issues": true,
+        "requirements_reviewed": true
+      },
+      "model": "gpt-4.1-mini",
+      "model_calls": 2
+    }
+  ]
+}

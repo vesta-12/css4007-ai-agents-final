@@ -2,6 +2,8 @@
 import argparse
 import csv
 import json
+import hashlib
+import re
 import os
 import subprocess
 import sys
@@ -12,22 +14,34 @@ from urllib.parse import parse_qs, urlsplit
 from dotenv import load_dotenv
 from openai import OpenAI, APIError
 
+from model_config import get_model, completion_options, task_model
+from document_quality import review_documents_quality
 import bondscope
 import evidence
+from review_service import ReviewService
+from case_tools import CaseRun
 
 ASSETS = {"/mark.svg": ("mark.svg", "image/svg+xml"), "/": ("index.html", "text/html"), "/inbox.css": ("inbox.css", "text/css"),
           "/inbox.js": ("inbox.js", "text/javascript")}
 REVIEW_LOCK = threading.Lock()
+CASE_NAMES = {"femtech_buildathon": "WWAI · FemTech Buildathon", "decentrathon_support": "Decentrathon · Support Copilot", "shift_planner_control": "ShiftPlanner · согласованный вариант", "shift_planner": "ShiftPlanner · условия и данные", "bondscope": "BondScope", "volunteer_shifts": "Волонтёрские смены",
+              "volunteer_complex": "Волонтёрские смены · сложный кейс", "attendance_demo": "Прогноз посещаемости"}
 
 
-def material_preview(name):
+def create_service():
+    return ReviewService(lambda: OpenAI(api_key=os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY"),
+                                        timeout=180, max_retries=0),
+                         task_model('tables'), document_reviewer=review_documents_quality, document_model=task_model('analysis'))
+
+
+def material_preview(name, case_id=bondscope.CASE):
     if not name.lower().endswith(".csv"):
-        return evidence.find_evidence(bondscope.CASE, name, "")
+        return evidence.find_evidence(case_id, name, "")
 
     result = {"file": name, "status": "unavailable", "evidence": []}
-    if name not in {item["file"] for item in bondscope.list_materials(bondscope.CASE)}:
+    if name not in {item["file"] for item in bondscope.list_materials(case_id)}:
         return result
-    path = bondscope.ROOT / "cases" / bondscope.CASE / name
+    path = bondscope.ROOT / "cases" / case_id / name
     with path.open(encoding="utf-8-sig", newline="") as handle:
         if os.fstat(handle.fileno()).st_size > 512_000:
             return dict(result, status="size_limit")
@@ -39,8 +53,10 @@ def material_preview(name):
         for cells in reader:
             records.append({"line": start_line, "cells": cells})
             start_line = reader.line_num + 1
-    if header_line.strip():
-        result["evidence"].append({"file": name, "line": 1, "quote": header_line})
+        handle.seek(0)
+        source_lines = handle.read().splitlines()
+    result["evidence"] = [{"file": name, "line": number, "quote": quote}
+                          for number, quote in enumerate(source_lines, 1) if quote.strip()]
     return dict(result, status="found" if records else "no_match", table=records)
 
 
@@ -82,14 +98,49 @@ class Inbox(BaseHTTPRequestHandler):
         try:
             if url.path == "/api/symbols":
                 return self.json(200, self.server.symbols)
+            params = parse_qs(url.query)
+            case_id = params.get("case", [bondscope.CASE])[0]
+            if url.path == "/api/cases":
+                cases = []
+                for folder in sorted((bondscope.ROOT / "cases").iterdir()):
+                    if not folder.is_dir() or folder.is_symlink():
+                        continue
+                    try:
+                        bondscope.list_materials(folder.name)
+                    except ValueError:
+                        continue
+                    cases.append({"id": folder.name, "name": CASE_NAMES.get(folder.name, folder.name)})
+                return self.json(200, {"cases": cases})
             if url.path == "/api/case":
-                return self.json(200, {"name": "BondScope", "question": evidence.QUESTION,
-                    "model": os.getenv("LLM_MODEL") or "gpt-4.1-mini",
-                    "materials": bondscope.list_materials(bondscope.CASE)})
+                return self.json(200, {"id": case_id, "name": CASE_NAMES.get(case_id, case_id), "question": evidence.QUESTION,
+                    "model": task_model('analysis'), "models": {"documents": task_model('analysis'), "tables": task_model('tables'), "verification": task_model('verification')},
+                    "materials": bondscope.list_materials(case_id)})
             if url.path == "/api/material":
-                name = parse_qs(url.query).get("name", [""])[0]
-                data = material_preview(name)
+                name = params.get("name", [""])[0]
+                expected = params.get('sha256', [''])[0]
+                snapshot = None
+                if expected:
+                    if not re.fullmatch('[0-9a-f]{64}', expected):
+                        return self.json(400, {'error': 'Некорректная версия источника.'})
+                    snapshot = CaseRun(case_id)
+                    if name not in snapshot.raw or hashlib.sha256(snapshot.raw[name]).hexdigest() != expected:
+                        return self.json(409, {'error': 'Источник изменился после проверки. Запустите проверку заново.'})
+                data = material_preview(name, case_id)
+                if snapshot:
+                    snapshot.check_sources()
                 return self.json(200 if data["status"] in {"found", "no_match"} else 404, data)
+            if url.path == "/api/run":
+                return self.json(200, self.server.reviews.get(params.get("id", [""])[0]))
+            if url.path == "/api/draft/download":
+                name, raw = self.server.reviews.export(params.get("run", [""])[0],
+                    params.get("draft", [""])[0], params.get("sha256", [""])[0])
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+                return self.wfile.write(raw)
         except csv.Error:
             return self.json(422, {"error": "Не удалось разобрать структуру CSV."})
         except (ValueError, OSError):
@@ -97,12 +148,32 @@ class Inbox(BaseHTTPRequestHandler):
         self.json(404, {"error": "Не найдено."})
 
     def do_POST(self):
-        if self.path != "/api/review":
+        if self.path not in ("/api/review", "/api/runs/start", "/api/draft/decision"):
             return self.json(404, {"error": "Не найдено."})
         host = self.headers.get("Host")
         if (host not in self.allowed_hosts() or self.headers.get("Origin") != f"http://{host}"
                 or self.headers.get("X-BondScope-Action") != "review"):
             return self.json(403, {"error": "Запускайте проверку из локального интерфейса."})
+        if self.path != "/api/review":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= 4096 or self.headers.get("Content-Type") != "application/json":
+                    raise ValueError("Expected a small JSON request")
+                body = json.loads(self.rfile.read(length))
+                if not isinstance(body, dict):
+                    raise ValueError("Expected JSON object")
+                if self.path == "/api/runs/start":
+                    if set(body) not in ({"case_id", "allow_repairs"}, {"case_id", "allow_repairs", "mode"}):
+                        raise ValueError("Invalid run arguments")
+                    if not (os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY")):
+                        return self.json(503, {"error": "Добавьте LLM_API_KEY в .env и перезапустите сервер."})
+                    run_id = self.server.reviews.start(**body)
+                    return self.json(202, {"run_id": run_id})
+                if set(body) != {"run_id", "draft_id", "sha256", "decision"}:
+                    raise ValueError("Invalid decision arguments")
+                return self.json(200, self.server.reviews.decide(**body))
+            except (ValueError, OSError, TypeError) as exc:
+                return self.json(400, {"error": str(exc) if isinstance(exc, ValueError) else "Запрос отклонён."})
         key = os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY")
         if not key:
             return self.json(503, {"error": "Добавьте LLM_API_KEY в .env и перезапустите сервер."})
@@ -110,7 +181,7 @@ class Inbox(BaseHTTPRequestHandler):
             return self.json(409, {"error": "Проверка уже выполняется."})
         try:
             with OpenAI(api_key=key, timeout=45, max_retries=1) as client:
-                report = evidence.review(client, os.getenv("LLM_MODEL") or "gpt-4.1-mini")
+                report = evidence.review(client, get_model())
         except (APIError, ValueError, OSError) as exc:
             return self.json(502, {"error": f"Не удалось получить проверенный отчёт ({type(exc).__name__})."})
         finally:
@@ -125,6 +196,7 @@ if __name__ == "__main__":
     load_dotenv(bondscope.ROOT / ".env")
     with ThreadingHTTPServer(("127.0.0.1", args.port), Inbox) as server:
         server.symbols = local_symbols()
+        server.reviews = create_service()
         print(f"ОТК.ai: http://127.0.0.1:{server.server_port}", flush=True)
         try:
             server.serve_forever()

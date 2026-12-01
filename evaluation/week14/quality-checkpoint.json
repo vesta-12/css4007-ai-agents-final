@@ -1,0 +1,115 @@
+{
+  "date": "2026-12-01",
+  "models": {
+    "analysis": "gpt-5.6-terra",
+    "correction": "gpt-5.6-terra",
+    "verification": "gpt-5.6-terra",
+    "tables": "gpt-5.6-luna",
+    "recommendations": "gpt-5.6-luna",
+    "report_style": "gpt-5.6-luna",
+    "report_facts": null
+  },
+  "unit_tests": {
+    "passed": 100,
+    "failed": 0
+  },
+  "frontend_syntax": "passed",
+  "live_runs": {
+    "decentrathon_support": {
+      "model_calls": 4,
+      "status": "partial",
+      "issues": 7,
+      "unresolved": 1,
+      "source_files_unchanged": true,
+      "verification_error": null,
+      "result_sha256": "0613a9b795734ba950bcb46289e625c016eff29366474b6df1bc329c6aec70f3",
+      "usage_by_model": {
+        "gpt-5.6-terra": {
+          "input_tokens": 116694,
+          "cached_input_tokens": 0,
+          "cache_write_tokens": 116682,
+          "output_tokens": 8650,
+          "reasoning_tokens": 3771,
+          "estimated_usd": 0.395529,
+          "responses_without_usage": 0,
+          "pricing_basis": "Standard text rates checked 2026-12-01; cache writes 1.25x; reasoning already included in output. Estimate, not invoice; excludes unreported failed requests."
+        }
+      }
+    },
+    "femtech_buildathon": {
+      "model_calls": 2,
+      "status": "needs_input",
+      "issues": 3,
+      "unresolved": 0,
+      "source_files_unchanged": true,
+      "verification_error": null,
+      "result_sha256": "20537e64de934a815e57d900e13617539788d19e706fdbaf10b71ec0ce22f033",
+      "usage_by_model": {
+        "gpt-5.6-terra": {
+          "input_tokens": 14560,
+          "cached_input_tokens": 0,
+          "cache_write_tokens": 14554,
+          "output_tokens": 2120,
+          "reasoning_tokens": 975,
+          "estimated_usd": 0.061837,
+          "responses_without_usage": 0,
+          "pricing_basis": "Standard text rates checked 2026-12-01; cache writes 1.25x; reasoning already included in output. Estimate, not invoice; excludes unreported failed requests."
+        }
+      }
+    },
+    "clean_control": {
+      "model_calls": 4,
+      "status": "checked",
+      "issues": 0,
+      "unresolved": 0,
+      "source_files_unchanged": true,
+      "verification_error": null,
+      "result_sha256": "42d71c0143fb4ed7a8b916680ba7c976f96e772f454f06f4e558cfe2038f252a",
+      "usage_by_model": {
+        "gpt-5.6-terra": {
+          "input_tokens": 11429,
+          "cached_input_tokens": 0,
+          "cache_write_tokens": 11417,
+          "output_tokens": 3801,
+          "reasoning_tokens": 2178,
+          "estimated_usd": 0.074178,
+          "responses_without_usage": 0,
+          "pricing_basis": "Standard text rates checked 2026-12-01; cache writes 1.25x; reasoning already included in output. Estimate, not invoice; excludes unreported failed requests."
+        }
+      }
+    }
+  },
+  "current_file_hashes": {
+    "src/model_config.py": "ae7e1e274fdaa3f6bd4e77b4e857fdd3d3a74f8ef8981225456d79d3402c20e2",
+    "src/evidence_audit.py": "de638d86fda496374a3f25f512780785c2c9ab82378d213c61a3ff07a38e4c4b",
+    "src/document_quality.py": "813da0a0009987a4c94831e1933676991ca37d46b27d3c66969ae9177f59c47b",
+    "src/document_review_direct.py": "72f9665d385d32c1184861d8c32d272d037e0f642f0dec3237b7d815401fadd5",
+    "src/report_snapshot.py": "e6d8efcaeb2e272805be2fbcd593a0028c7b0144e29988c1d09d0c1262490c59",
+    "src/inbox_server.py": "5c108794886e30d514d00777b3a446d1d8146e270ac823ab3a02bee3c0092bc2",
+    "src/review_service.py": "41fc98f18d6d63cd460201201717e49d2050ca390918c057145c292540b36c98",
+    "frontend/inbox.js": "2c5e213e7c9a464af734b67ed1f557c10b779bbd69d809c6d373bf2e4952a815",
+    "tests/test_evidence_audit.py": "be413dd051d588bab9cb990fcda3780670fa871a96e9836ab8d90b54f6fb8aeb",
+    "tests/test_review_workflow.py": "65b4cbbf7b74608f3f8e70b92821f085362fa9b1e554117f1ac9c4c0ba74e530",
+    "scripts/benchmark_documents.py": "9472d4b8da3f0960f1c142bf8a313c681c835394a54a021bcdab548e8425f7d2",
+    "scripts/check_quality_control.py": "57166a83ad0c36d073957f799ec3f462b63c234f896e9169c222297ab4691059",
+    "scripts/sync_week14.py": "ba3eefbf06b8643c17256c8abf46f00b7ff5c804fb0a7dd66e5677c5daa3cc96"
+  },
+  "limits": [
+    "Development results only; not complete detection or a proof of optimal cost.",
+    "Unknown decisions remain explicit; no automatic source edits or publication approval.",
+    "Exact quote/version sealing and stale-source HTTP tests were finalized after live semantic runs.",
+    "Recommendations and report-style tasks are configured future routes, not delivered UI features."
+  ],
+  "transfer": {
+    "state": "blocked",
+    "reason": "OS denies writes to PyCharm project; sync --apply --include-femtech --commit is prepared",
+    "commit_created": false,
+    "required_flags": [
+      "--apply",
+      "--include-femtech",
+      "--set-model",
+      "--commit"
+    ],
+    "existing_pycharm_global_model": "gpt-4.1-mini"
+  }
+}

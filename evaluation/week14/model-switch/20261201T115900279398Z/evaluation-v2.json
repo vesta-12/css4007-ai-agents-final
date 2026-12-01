@@ -1,0 +1,46 @@
+[
+  {
+    "case": "shift_planner",
+    "model": "gpt-5.6-luna",
+    "evaluation_revision": 2,
+    "checks": {
+      "finished": true,
+      "not_publication_approval": true,
+      "no_applied_edits": true,
+      "all_review_stages": true,
+      "complete_source_coverage": true,
+      "missing_inputs": true,
+      "format_conflict": true,
+      "undefined_objective": true,
+      "uniqueness_violation": true,
+      "no_unexpected_issues": true,
+      "actionable_findings": true
+    },
+    "diagnostics": {
+      "supported_count": 2,
+      "wording_proposal": true,
+      "optional_scope_explicit": false
+    },
+    "issues": 4
+  },
+  {
+    "case": "shift_planner_control",
+    "model": "gpt-5.6-luna",
+    "evaluation_revision": 2,
+    "checks": {
+      "finished": true,
+      "not_publication_approval": true,
+      "no_applied_edits": true,
+      "all_review_stages": true,
+      "complete_source_coverage": true,
+      "no_false_issues": true,
+      "requirements_reviewed": true
+    },
+    "diagnostics": {
+      "supported_count": 3,
+      "wording_proposal": false,
+      "optional_scope_explicit": false
+    },
+    "issues": 0
+  }
+]

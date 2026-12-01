@@ -1,0 +1,42 @@
+{
+  "id": "chatcmpl-EqHgGlOUUVC9YZLVg7wJnRUECKQFQ",
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "logprobs": null,
+      "message": {
+        "content": "{\"decisions\":{\"C000\":{\"analysis_verdict\":\"supported\",\"action_ok\":true,\"wording_ok\":true,\"reason\":\"В словаре поле attended без оговорок описано как «подтверждённое участие», тогда как отдельное правило устанавливает, что значение 0 означает подтверждённое неучастие. В полном checkins.csv действительно имеется запись со значением 0, поэтому это не исключительно гипотетический случай. Кандидат корректно не приписывает значению 1 неподтверждённую явную семантику и предлагает ограниченное исправление описания поля.\",\"evidence\":[\"data_dictionary.md:5\",\"data_dictionary.md:9\",\"checkins.csv:4\"]}}}",
+        "refusal": null,
+        "role": "assistant",
+        "annotations": [],
+        "audio": null,
+        "function_call": null,
+        "tool_calls": null
+      }
+    }
+  ],
+  "created": 1796129728,
+  "model": "gpt-5.6-terra",
+  "object": "chat.completion",
+  "moderation": null,
+  "service_tier": "default",
+  "system_fingerprint": null,
+  "usage": {
+    "completion_tokens": 431,
+    "prompt_tokens": 1433,
+    "total_tokens": 1864,
+    "completion_tokens_details": {
+      "accepted_prediction_tokens": 0,
+      "audio_tokens": 0,
+      "reasoning_tokens": 265,
+      "rejected_prediction_tokens": 0
+    },
+    "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 1430,
+      "cached_tokens": 0
+    }
+  },
+  "requested_model": "gpt-5.6-terra"
+}

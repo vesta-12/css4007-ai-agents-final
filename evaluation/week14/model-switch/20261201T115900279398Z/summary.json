@@ -1,0 +1,34 @@
+[
+  {
+    "case": "shift_planner",
+    "model": "gpt-5.6-luna",
+    "checks": {
+      "finished": true,
+      "not_publication_approval": true,
+      "no_applied_edits": true,
+      "missing_inputs": true,
+      "format_conflict": true,
+      "undefined_objective": true,
+      "uniqueness_violation": true,
+      "optional_scope_preserved": false,
+      "wording_proposal": true,
+      "sources_unchanged": true
+    },
+    "issues": 4,
+    "seconds": 105.57
+  },
+  {
+    "case": "shift_planner_control",
+    "model": "gpt-5.6-luna",
+    "checks": {
+      "finished": true,
+      "not_publication_approval": true,
+      "no_applied_edits": true,
+      "no_false_issues": true,
+      "requirements_reviewed": false,
+      "sources_unchanged": true
+    },
+    "issues": 0,
+    "seconds": 106.16
+  }
+]

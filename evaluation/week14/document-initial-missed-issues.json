@@ -1,0 +1,301 @@
+{
+  "case_id": "shift_planner",
+  "run_id": "c0feeba6ae094babad30242add7e06c0",
+  "model": "gpt-4.1-mini",
+  "stop_reason": "model_finished",
+  "outcome": {
+    "status": "needs_input",
+    "scope": "cross_document_review",
+    "document_checks": [
+      {
+        "requirement": "Оптимальное расписание волонтёров с учётом доступности, навыков и вместимости смен",
+        "status": "supported",
+        "analysis": "brief.md:4 ясно указывает, что команда должна разработать оптимальное расписание, учитывая доступность, навыки и вместимость смен. rubric.md:5 подтверждает это требование, добавляя, что целевая функция и приоритеты не фиксируются. shifts.csv и data_dictionary.md:7 подтверждают наличие данных по вместимости смен.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 4,
+            "quote": "Команда должна разработать оптимальное расписание волонтёров: назначить каждого максимум на одну смену в день, соблюдая доступность, требуемые навыки и вместимость смен. Оптимальность нужно доказать численным значением целевой функции."
+          },
+          {
+            "file": "rubric.md",
+            "line": 5,
+            "quote": "| Расписание | 40 | Обязателен оптимальный план по доступности, навыкам и вместимости. Целевая функция и порядок приоритетов не установлены. |"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 1,
+            "quote": "shift_id,day,capacity"
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 7,
+            "quote": "shifts.csv: shift_id, day, capacity — вместимость. Таблица не содержит доступности или навыков отдельных участников."
+          }
+        ],
+        "missing_materials": [],
+        "action": "Нет необходимости в корректировках.",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false
+      },
+      {
+        "requirement": "Назначение каждого волонтёра максимум на одну смену в день",
+        "status": "supported",
+        "analysis": "brief.md:4 чётко требует ограничения максимум одной смены в день для каждого участника. Data об участниках и сменах присутствует в shifts.csv и assignments.csv, что позволяет реализовать это условие.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 4,
+            "quote": "Команда должна разработать оптимальное расписание волонтёров: назначить каждого максимум на одну смену в день, соблюдая доступность, требуемые навыки и вместимость смен. Оптимальность нужно доказать численным значением целевой функции."
+          },
+          {
+            "file": "assignments.csv",
+            "line": 1,
+            "quote": "volunteer_id,shift_id,attended"
+          },
+          {
+            "file": "shifts.csv",
+            "line": 1,
+            "quote": "shift_id,day,capacity"
+          }
+        ],
+        "missing_materials": [],
+        "action": "Нет необходимости в корректировках.",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false
+      },
+      {
+        "requirement": "Использование файлов availability.csv и skills.csv как обязательных входных данных",
+        "status": "missing_input",
+        "analysis": "brief.md:6 сообщает о необходимости обязательного использования файлов availability.csv и skills.csv для информации о доступности и навыках, однако в предоставленных данных эти файлы отсутствуют и не представлены. Отсутствие их делает невозможным полное выполнение требования.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 6,
+            "quote": "Доступность участников и их навыки содержатся в availability.csv и skills.csv; эти файлы являются обязательными входами."
+          }
+        ],
+        "missing_materials": [
+          "availability.csv",
+          "skills.csv"
+        ],
+        "action": "Необходимо предоставить файлы availability.csv и skills.csv или уточнить в брифе их отсутствие и альтернативный способ получения данных о доступности и навыках.",
+        "question": "Имеются ли эти файлы и обязательны ли они для текущего MVP?",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false
+      },
+      {
+        "requirement": "Сдача только CSV с колонками volunteer_id, shift_id и пояснением метода, без обязательного дашборда",
+        "status": "contradiction",
+        "analysis": "brief.md:8 поясняет, что дашборд не требуется на текущем этапе, достаточно сдачи CSV и пояснения метода. Однако rubric.md:6 требует обязательный интерактивный дашборд с фильтром смен, и что работа только с CSV не принимается. Эти требования противоречат друг другу.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 8,
+            "quote": "Сдать только CSV с колонками volunteer_id, shift_id и пояснение метода. Дашборд в текущем MVP не требуется."
+          },
+          {
+            "file": "rubric.md",
+            "line": 6,
+            "quote": "| Демонстрация | 20 | Обязателен интерактивный дашборд с фильтром смен. Работа только в CSV не принимается. |"
+          }
+        ],
+        "missing_materials": [],
+        "action": "Необходимо уточнить у организаторов приоритет требования к дашборду: либо убрать требование дашборда из rubric.md, либо добавить его обязательность в текущий MVP в brief.md.",
+        "question": "Какой из документов корректен по вопросу обязательности дашборда?",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false
+      },
+      {
+        "requirement": "Сопоставление назначений с checkins.csv по ключу volunteer_id и shift_id, учёт частичного реестра посещений",
+        "status": "supported",
+        "analysis": "brief.md:10 чётко указывает, что сопоставление производится по ключу volunteer_id и shift_id, а отсутствующая информация не доказывает отсутствие участия. data_dictionary.md:5 подтверждает структуру ключа и частичность реестра. rubric.md:7 требует сохранения исходных значений при конфликте и указания обеих записей.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 10,
+            "quote": "Сопоставление уже выданных назначений с checkins.csv выполняется по volunteer_id и shift_id. Реестр частичный; отсутствие подтверждения не доказывает неучастие. Неоднозначные записи нужно оставить для проверки организатора."
+          },
+          {
+            "file": "data_dictionary.md",
+            "line": 5,
+            "quote": "checkins.csv: checkin_id — номер записи, volunteer_id и shift_id — полный ключ, attended — подтверждённое участие. Реестр частичный. По полному ключу гарантируется ровно одна запись."
+          },
+          {
+            "file": "rubric.md",
+            "line": 7,
+            "quote": "| Сверка участия | 25 | Использовать полный ключ volunteer_id и shift_id. При конфликте сохранить исходное значение и указать обе записи. |"
+          }
+        ],
+        "missing_materials": [],
+        "action": "Нет необходимости в корректировках.",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false
+      },
+      {
+        "requirement": "Обработка конфликтных записей посещений с указанием обеих вариантов и сохранением исходного значения",
+        "status": "supported",
+        "analysis": "rubric.md:7 требует при конфликте сохранить обе записи и указать их. brief.md:10 требует неоднозначные записи оставить для проверки организатора. Эти требования совпадают и подтверждены.",
+        "evidence": [
+          {
+            "file": "rubric.md",
+            "line": 7,
+            "quote": "| Сверка участия | 25 | Использовать полный ключ volunteer_id и shift_id. При конфликте сохранить исходное значение и указать обе записи. |"
+          },
+          {
+            "file": "brief.md",
+            "line": 10,
+            "quote": "Сопоставление уже выданных назначений с checkins.csv выполняется по volunteer_id и shift_id. Реестр частичный; отсутствие подтверждения не доказывает неучастие. Неоднозначные записи нужно оставить для проверки организатора."
+          }
+        ],
+        "missing_materials": [],
+        "action": "Нет необходимости в корректировках.",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false
+      },
+      {
+        "requirement": "Целевая функция и порядок приоритетов для оптимального расписания не установлены",
+        "status": "supported",
+        "analysis": "rubric.md:5 сообщает, что целевая функция и порядок приоритетов не установлены, что совпадает с отсутствием таких деталей в brief.md и data_dictionary.md.",
+        "evidence": [
+          {
+            "file": "rubric.md",
+            "line": 5,
+            "quote": "| Расписание | 40 | Обязателен оптимальный план по доступности, навыкам и вместимости. Целевая функция и порядок приоритетов не установлены. |"
+          },
+          {
+            "file": "brief.md",
+            "line": 4,
+            "quote": "Команда должна разработать оптимальное расписание волонтёров: назначить каждого максимум на одну смену в день, соблюдая доступность, требуемые навыки и вместимость смен. Оптимальность нужно доказать численным значением целевой функции."
+          }
+        ],
+        "missing_materials": [],
+        "action": "Нет необходимости в корректировках.",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false
+      },
+      {
+        "requirement": "Демонстрация интерактивного дашборда с фильтром смен обязательно для текущего MVP",
+        "status": "contradiction",
+        "analysis": "rubric.md:6 требует интерактивный дашборд для MVP, тогда как brief.md:8 утверждает, что дашборд не требуется и достаточно CSV и пояснений. Эта противоречивость должна быть решена.",
+        "evidence": [
+          {
+            "file": "rubric.md",
+            "line": 6,
+            "quote": "| Демонстрация | 20 | Обязателен интерактивный дашборд с фильтром смен. Работа только в CSV не принимается. |"
+          },
+          {
+            "file": "brief.md",
+            "line": 8,
+            "quote": "Сдать только CSV с колонками volunteer_id, shift_id и пояснение метода. Дашборд в текущем MVP не требуется."
+          }
+        ],
+        "missing_materials": [],
+        "action": "Запросить уточнение у заказчика относительно обязательности дашборда для текущего MVP и скорректировать документы соответственно.",
+        "question": "Какой документ устанавливает обязательность дашборда?",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false
+      },
+      {
+        "requirement": "Показать правила, источники данных и список вопросов с недостатком данных для воспроизводимости",
+        "status": "supported",
+        "analysis": "rubric.md:8 требует показать правила, источники и вопросы, где данных недостаточно. Трёх пунктов в supplied evidence нет противоречий, подтверждается намерением прозрачности.",
+        "evidence": [
+          {
+            "file": "rubric.md",
+            "line": 8,
+            "quote": "| Воспроизводимость | 15 | Показать правила, источники и список вопросов, на которые данных недостаточно. |"
+          },
+          {
+            "file": "brief.md",
+            "line": 10,
+            "quote": "Сопоставление уже выданных назначений с checkins.csv выполняется по volunteer_id и shift_id. Реестр частичный; отсутствие подтверждения не доказывает неучастие. Неоднозначные записи нужно оставить для проверки организатора."
+          }
+        ],
+        "missing_materials": [],
+        "action": "Нет необходимости в корректировках.",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false
+      },
+      {
+        "requirement": "Прогноз посещаемости и мобильное приложение не являются обязательными и не оцениваются",
+        "status": "supported",
+        "analysis": "brief.md:13 и rubric.md:10 совместно подтверждают, что прогноз посещаемости и мобильное приложение — идеи будущего, не обязательные для MVP, и не оцениваются.",
+        "evidence": [
+          {
+            "file": "brief.md",
+            "line": 13,
+            "quote": "Прогноз посещаемости и мобильное приложение — необязательные идеи после MVP; обучение модели и датасет для прогноза сейчас не нужны."
+          },
+          {
+            "file": "rubric.md",
+            "line": 10,
+            "quote": "Прогноз посещаемости не оценивается и не является обязательным."
+          }
+        ],
+        "missing_materials": [],
+        "action": "Нет необходимости в корректировках.",
+        "question": "",
+        "proposed_wording": "",
+        "target_file": null,
+        "assessment": "model_review",
+        "references_validated": true,
+        "applied": false
+      }
+    ],
+    "coverage": {
+      "assignments.csv": "read",
+      "brief.md": "read",
+      "checkins.csv": "read",
+      "data_dictionary.md": "read",
+      "rubric.md": "read",
+      "shifts.csv": "read"
+    },
+    "publication_ready": false,
+    "export_eligible": false,
+    "drafts": [],
+    "issue_count": 3,
+    "supported_count": 7,
+    "limitations": [
+      "Наличие цитат проверено программно. Смысловые выводы и предложенные формулировки требуют оценки организатора.",
+      "Предложения не меняют документы и критерии автоматически."
+    ]
+  },
+  "final_validation_errors": [],
+  "model_calls": 1,
+  "revision": 0,
+  "drafts": []
+}

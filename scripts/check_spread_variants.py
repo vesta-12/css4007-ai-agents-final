@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+from model_config import get_model, completion_options
 import evidence
 
 
@@ -58,7 +59,7 @@ def main():
     key = os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY")
     if not key:
         raise SystemExit("Set LLM_API_KEY in the project .env file.")
-    model = os.getenv("LLM_MODEL") or "gpt-4.1-mini"
+    model = get_model()
     results = []
     with OpenAI(api_key=key, timeout=45, max_retries=1) as client:
         for variant in ("without_spread_criterion", "without_trade_register"):

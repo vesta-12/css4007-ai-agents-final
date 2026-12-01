@@ -13,3 +13,13 @@ Thumbs.db
 .private/
 *.pem
 *.key
+
+# Local restricted case data (never publish)
+/cases/decentrathon_support/
+/.private/imports/decentrathon_support/
+/.private/evaluation/decentrathon_support/
+
+# Local supplied regulation
+/cases/femtech_buildathon/
+/.private/imports/femtech_buildathon/
+/.private/evaluation/femtech_buildathon/

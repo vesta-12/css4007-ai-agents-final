@@ -1,7 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const state = {info:null, mode:"checks", file:null, target:null, report:null, busy:false, detail:innerWidth > 1150};
-const labels = {"brief.md":"Задание участникам","rubric.md":"Критерии жюри","daily_summary.csv":"Дневная сводка","data_dictionary.md":"Словарь полей","trade_register.csv":"Реестр сделок"};
+const state = {check:"documents", job:null, info:null, mode:"checks", file:null, target:null, report:null, busy:false, detail:innerWidth > 1150};
+const labels = {"brief.md":"Задание участникам","brief_kk.md":"Задание · қазақша","brief_en.md":"Задание · English","rubric.md":"Критерии жюри","README.md":"Описание данных","taxonomy.md":"Категории и приоритеты","dataset_profile.md":"Сводка по данным","import_scope.md":"Состав и область импорта","daily_summary.csv":"Дневная сводка","data_dictionary.md":"Словарь полей","trade_register.csv":"Реестр сделок","assignments.csv":"Назначения волонтёров","checkins.csv":"Подтверждения участия"};
 const statusNames = {confirmed:"Проблема подтверждена",no_issue:"Расхождений нет",incomplete:"Нужны материалы"};
 const esc = x => String(x ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[ch]);
 const icon = (name,cls="") => '<svg aria-hidden="true" class="'+cls+'"><use href="#'+name+'"/></svg>';
@@ -10,6 +10,18 @@ const title = n => labels[n] || n;
 const currentStatus = () => state.report ? statusNames[state.report.status] : "Ожидает запуска";
 const badge = () => '<span class="tag '+esc(state.report?.status ?? "")+'">'+esc(currentStatus())+'</span>';
 const names = () => state.info.materials.map(x => x.file);
+function availableChecks(){
+  const checks=[{id:"documents",name:"Условия и данные",sub:state.check==="documents"?workflowStatus():"Проверка требований"}];
+  if(names().some(n=>n.toLowerCase().endsWith(".csv"))) checks.push({id:"tables",name:"Сопоставление таблиц",sub:state.check==="tables"?workflowStatus():"Проверка записей"});
+  if(state.info.id==="bondscope") checks.push({id:"spread",name:"Расчёт спреда",sub:currentStatus()});
+  return checks;
+}
+function selectCaseCheck(){
+  const saved=sessionStorage.getItem("otk-check-"+state.info.id);
+  const checks=availableChecks();
+  state.check=checks.some(c=>c.id===saved)?saved:"documents";
+  $("check-total").textContent=checks.length;
+}
 let renderId = 0;
 async function api(path, options) {
   const response = await fetch(path,options);
@@ -40,10 +52,10 @@ function list() {
   const needle=$("searchbox").value.trim().toLowerCase();
   const block=$("items");
   if(state.mode==="checks"){
-    block.innerHTML=("Расчёт спреда "+state.info.name+" "+currentStatus()).toLowerCase().includes(needle)
-      ? '<button class="row selected" id="open-check"><i class="checkicon">'+icon("spread")+'</i><span><strong>Расчёт спреда</strong><small>'+esc(state.info.name)+' · '+esc(currentStatus())+'</small></span></button>'
-      : "";
-    if($("open-check")) $("open-check").onclick=()=>switchMode("checks");
+    const checks = availableChecks();
+    block.innerHTML=checks.filter(c=>(c.name+" "+c.sub).toLowerCase().includes(needle)).map(c=>
+      '<button class="row '+(state.check===c.id?'selected':'')+'" data-check="'+c.id+'"><i class="checkicon">'+icon(c.id==="spread"?"spread":"grid")+'</i><span><strong>'+c.name+'</strong><small>'+esc(c.sub)+'</small></span></button>').join("");
+    block.querySelectorAll("[data-check]").forEach(b=>b.onclick=async()=>{if(state.busy)return;state.check=b.dataset.check;sessionStorage.setItem("otk-check-"+state.info.id,state.check);state.job=null;switchMode("checks");await restoreRun();});
   } else block.innerHTML=names().filter(n=>(title(n)+" "+n).toLowerCase().includes(needle)).map(n=>fileRow(n)).join("");
   if(!block.innerHTML) block.innerHTML='<div class="empty">Совпадений нет</div>';
   bindFiles(block);
@@ -56,12 +68,13 @@ function evidenceButton(item) {
 function bindSources(panel) {
   for (const button of panel.querySelectorAll("[data-source]")) {
     button.onclick=()=>{
-      const item=state.report?.evidence.find(x=>x.file===button.dataset.source && x.line===Number(button.dataset.line));
+      const item=(state.check!=="spread"?workflowEvidence():state.report?.evidence || []).find(x=>x.file===button.dataset.source && x.line===Number(button.dataset.line));
       if(item) switchMode("files",item.file,item);
     };
   }
 }
 function details() {
+  if(state.check!=="spread") return workflowDetails();
   const panel=$("details-body"), report=state.report;
   const inFile=state.mode==="files";
   $("context-title").textContent=inFile?"Связь с проверкой":"Основания";
@@ -76,7 +89,7 @@ function details() {
     body='<section><h3>Основания вывода</h3><p class="muted">После запуска здесь появятся ссылки на строки, которыми агент обосновал вывод.</p>'+
       (inFile?'<button class="back" data-review>К проверке →</button>':'')+'</section>';
   }
-  panel.innerHTML=body+'<section><h3>Сведения</h3><dl><dt>Кейс</dt><dd>'+esc(state.info.name)+'</dd><dt>Модель</dt><dd>'+esc(state.info.model)+'</dd></dl></section>';
+  panel.innerHTML=body+'<section><h3>Сведения</h3><dl><dt>Кейс</dt><dd>'+esc(state.info.name)+'</dd><dt>Модель</dt><dd>'+esc(displayModel())+'</dd></dl></section>';
   bindSources(panel);
   const back=panel.querySelector("[data-review]");
   if(back) back.onclick=()=>switchMode("checks");
@@ -125,21 +138,25 @@ async function render() {
   $("queue-title").textContent=$("crumb").textContent=isCheck?"Проверки":"Материалы";
   $("actions").style.display=isCheck?"flex":"none";
   $("run").disabled=state.busy;
-  $("run").querySelector("span").textContent=state.busy?"Идёт проверка…":(state.report?"Проверить повторно":"Запустить проверку");
+  $("run").querySelector("span").textContent="Проверить";
+  $("repair-choice").hidden=state.check!=="tables";
+  $("allow-repairs").disabled=state.busy;
+  $("case-picker-button").disabled=state.busy;
   list(); details();
-  if(isCheck) {reviewThread(); return;}
+  if(isCheck) {if(state.check!=="spread") workflowThread(); else reviewThread(); return;}
   if(!state.file){$("thread").textContent="В комплекте пока нет файлов.";return;}
   $("thread").textContent="Открываем материал…";
   try {
-    const data=await api("/api/material?name="+encodeURIComponent(state.file));
+    const data=await api("/api/material?case="+encodeURIComponent(state.info.id)+"&name="+encodeURIComponent(state.file)+(state.target?.source_sha256?"&sha256="+encodeURIComponent(state.target.source_sha256):""));
     if(id!==renderId)return;
     const content = data.table ? csvTable(data.table, state.file) : data.evidence.map(line).join("");
     const count = data.table ? " · Записей: " + Math.max(0, data.table.length - 1) : "";
     $("thread").innerHTML='<div class="titleline">'+fileIcon(state.file)+'<h1>'+esc(title(state.file))+'</h1></div><div class="meta">'+esc(state.file)+count+'</div>'+content;
     if(state.target){
       const ref=state.target;
-      if(data.evidence.some(x=>x.line===ref.line && x.quote===ref.quote)){
-        const row=$("source-"+ref.line);
+      if(ref.quote ? data.evidence.some(x=>x.line===ref.line && x.quote===ref.quote) : data.table?.some(x=>x.line===ref.line)){
+        const displayLine=data.table ? data.table.slice().reverse().find(r=>r.line<=ref.line)?.line : ref.line;
+        const row=$("source-"+displayLine);
         row.classList.add("cited");
         row.focus({preventScroll:true});
         row.scrollIntoView({block:"center"});
@@ -157,6 +174,7 @@ async function render() {
 }
 async function run() {
   if(state.busy)return;
+  if(state.check!=="spread") return runWorkflow();
   state.busy=true; state.report=null;
   $("progress").textContent="Сверяем источники…";render();
   try {
@@ -172,7 +190,25 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")setDetails(false);})
 $("run").onclick=run;
 async function start(){
   try{
-    state.info=await api("/api/case");
+    const catalog=await api("/api/cases");
+    setupCaseMenu(catalog.cases);
+    const initialCase=sessionStorage.getItem("otk-case")||"bondscope";
+    $("case-select").value=catalog.cases.some(c=>c.id===initialCase)?initialCase:"bondscope";
+    updateCaseMenu(catalog.cases);
+    $("case-select").onchange=async()=>{
+      try {
+        state.info=await api("/api/case?case="+encodeURIComponent($("case-select").value));
+        updateCaseMenu(catalog.cases);
+        state.job=null;state.report=null;selectCaseCheck();
+        sessionStorage.setItem("otk-case",state.info.id);
+        $("case-crumb").textContent=state.info.name;$("total").textContent=names().length;
+        document.title=state.info.name+" · ОТК.ai";$("progress").textContent="";
+        switchMode("checks");
+        await restoreRun();
+      } catch(err){$("progress").textContent=err.message;}
+    };
+    state.info=await api("/api/case?case="+encodeURIComponent($("case-select").value));
+    selectCaseCheck();
     $("case-crumb").textContent=state.info.name;
     document.title=state.info.name+" · ОТК.ai";
     $("total").textContent=names().length;
@@ -180,6 +216,7 @@ async function start(){
     $("checks").onclick=()=>switchMode("checks");
     $("files").onclick=()=>switchMode("files");
     render();
+    await restoreRun();
   } catch(err){$("thread").textContent="Не удалось открыть кейс. "+err.message;}
 }
 start();
@@ -212,3 +249,176 @@ async function loadSystemSymbols() {
   } catch { /* The inline icons also work on hosts without SF Symbols. */ }
 }
 loadSystemSymbols();
+
+function displayModel(){return state.job?.result?.model || state.info?.models?.[state.check === "documents" ? "documents" : "tables"] || state.info?.model || "";}
+const stageNames={verifying:"Сверка выводов с источниками",correcting_analysis:"Уточнение спорных выводов",queued:"Подготовка",discovering:"Состав материалов",reading:"Чтение правил",requirements:"Требования и доступные данные",examples:"Примеры и ограничения",consistency:"Согласованность источников",adjudicating:"Проверка найденных замечаний",reasoning:"Выбор следующего действия",checking:"Проверка таблиц",repairing:"Создание черновика",measuring:"Расчёт baseline",tool_complete:"Результат инструмента",finished:"Выполнение завершено",failed:"Выполнение остановлено"};
+const outcomeNames={checked:"Проверено в указанном объёме",needs_input:"Нужны решения организатора",partial:"Проверка неполная",failed:"Проверка не выполнена"};
+function workflowStatus(){return state.job?.state==="running" ? stageNames[state.job.stage] : outcomeNames[state.job?.result?.outcome?.status] || (state.job?.state==="failed"?"Выполнение остановлено":"Ожидает запуска");}
+function workflowEvidence(){
+  const o=state.job?.result?.outcome;
+  if(!o)return [];
+  if(o.document_checks)return [...o.document_checks,...o.document_checks.map(c=>c.semantic_review).filter(Boolean),...(o.audit_decisions||[])].flatMap(c=>c.evidence).filter((r,i,a)=>a.findIndex(x=>x.file===r.file&&x.line===r.line)===i);
+  const refs=[];
+  for(const x of [...o.changes,...o.recommendations]){
+    refs.push({file:x.file,line:x.line,quote:null});
+    refs.push(...(x.evidence||[]));
+    if(x.source)refs.push({...x.source,quote:null});
+    for(const r of x.source_rows||[])refs.push({...r,quote:null});
+  }
+  refs.push(...(o.baseline?.evidence||[]));
+  return refs.filter((r,i)=>refs.findIndex(x=>x.file===r.file&&x.line===r.line)===i);
+}
+function workflowDetails(){
+  $("context-title").textContent="Основания";
+  const refs=workflowEvidence().filter(r=>state.mode!=="files"||r.file===state.file);
+  $("details-body").innerHTML='<section><h3>Источники проверки</h3>'+(refs.length?refs.map(r=>evidenceButton({...r,quote:r.quote||"Открыть исходную запись"})).join(""):'<p class="muted">После проверки здесь появятся ссылки на исходные строки и правила.</p>')+'</section><section><h3>Объём проверки</h3><p class="muted">Выводы относятся к выбранной проверке. Завершение запуска не означает автоматическую готовность кейса к публикации.</p><dl><dt>Кейс</dt><dd>'+esc(state.info.name)+'</dd><dt>Модель</dt><dd>'+esc(displayModel())+'</dd></dl></section>';
+  bindSources($("details-body"));
+}
+function sourceLink(file,line){return '<button class="back" data-source="'+esc(file)+'" data-line="'+Number(line)+'">'+esc(file)+' · строка '+Number(line)+'</button>';}
+function shownValue(v){return v===""||v===null||v===undefined?'<span class="muted">пусто</span>':'<code>'+esc(JSON.stringify(v))+'</code>';}
+function workflowThread(){
+  if(state.check==="documents")return documentThread();
+  const job=state.job, o=job?.result?.outcome;
+  let html='<div class="titleline"><i class="checkicon">'+icon("grid")+'</i><h1>Сопоставление таблиц</h1></div><div class="meta">'+esc(state.info.name)+' · Проверка и исправления</div>';
+  if(!job){
+    html+='<p class="finding">Какие данные можно подтвердить — и что нужно уточнить?</p><p>Агент прочитает правила, сопоставит таблицы по полному ключу и покажет проблемы с основаниями.</p><div class="note"><h3>Исправления под вашим контролем</h3>Включите создание черновиков внизу, чтобы разрешить подтверждённые правки. После проверки можно сравнить изменения и принять конкретную версию для скачивания.</div>';
+  }else{
+    html+='<span class="tag">'+esc(workflowStatus())+'</span>';
+    if(o){
+      html+='<div class="metrics"><div><strong>'+o.changed_cells+'</strong><span>изменений ячеек</span></div><div><strong>'+(o.unresolved_count??'—')+'</strong><span>нерешённых замечаний'+(o.findings_truncated?' (показана часть)':'')+'</span></div><div><strong>'+o.revision+'</strong><span>версия черновика</span></div></div>';
+      if(o.baseline)html+='<div class="note"><h3>Проверенный baseline</h3>Accuracy: '+esc(o.baseline.accuracy)+' · верных прогнозов '+o.baseline.correct+' из '+o.baseline.validation_records+'. Предсказание большинства: '+esc(o.baseline.prediction)+'.</div>';
+      if(o.changes.length){
+        html+='<h2>Проверенные изменения</h2><div class="csv-scroll"><table class="csv-table"><thead><tr><th>Ячейка</th><th>Было</th><th>Стало</th><th>Основание</th></tr></thead><tbody>'+o.changes.map(c=>'<tr><td>'+sourceLink(c.file,c.line)+'<br><code>'+esc(c.column)+'</code></td><td>'+shownValue(c.before)+'</td><td>'+shownValue(c.after)+'</td><td>'+(c.source?sourceLink(c.source.file,c.source.line):'Правило нормализации')+'</td></tr>').join('')+'</tbody></table></div>';
+      }
+      html+='<h2 class="section-heading">Что требует внимания</h2>';
+      html+=o.recommendations.length?o.recommendations.map(r=>'<article class="issue"><h3>'+esc(r.title)+'</h3><div class="meta">'+esc(Object.entries(r.key).map(([k,v])=>k+' = '+JSON.stringify(v)).join(' · '))+'</div>'+sourceLink(r.file,r.line)+'<p>'+esc(r.action)+'</p>'+(r.source_value!==undefined&&r.source_value!==null?'<p>В таблице: '+shownValue(r.before)+' · в источнике: '+shownValue(r.source_value)+'</p>':'')+(r.source?sourceLink(r.source.file,r.source.line):'')+(r.source_rows||[]).map(x=>'<div>'+sourceLink(x.file,x.line)+'<code> '+esc(JSON.stringify(x.values))+'</code></div>').join('')+'</article>').join(''):'<p class="muted">'+(o.reconciliation_current?'В проверенном сопоставлении нерешённых замечаний нет.':o.baseline?'Результат относится только к объявленному baseline. Согласованность всего кейса отдельно не проверялась.':'Нет полного результата сопоставления. Это не подтверждает отсутствие ошибок.')+'</p>';
+      for(const d of o.drafts){
+        const decision=job.decisions[d.draft_id]?.decision;
+        html+='<article class="issue"><h3>Исправленный файл · '+esc(d.file)+'</h3><p class="muted">Версия '+d.revision+' · '+esc(d.sha256.slice(0,12))+'…</p><p>Скачивается копия с подтверждёнными правками. Нерешённые замечания остаются; исходники сохранены.</p>';
+        if(o.export_eligible){
+          html+='<div class="draft-actions"><button class="secondary" data-decision="approved" data-draft="'+esc(d.draft_id)+'">Принять версию</button><button class="secondary" data-decision="rejected" data-draft="'+esc(d.draft_id)+'">Отклонить</button>';
+          if(decision==='approved')html+='<button class="primary" data-download="'+esc(d.draft_id)+'">Скачать CSV</button>';
+          html+='</div><p class="muted">'+(decision==='approved'?'Эта версия принята.':decision==='rejected'?'Эта версия отклонена.':'Ожидает вашего решения.')+'</p>';
+        }else html+='<p class="muted">Скачивание недоступно: требуется завершённая проверка актуальной версии.</p>';
+        html+='</article>';
+      }
+      html+='<p class="muted">'+o.limitations.map(esc).join(' ')+'</p>';
+    }
+    if(job.state==='failed')html+='<div class="note">Запуск остановлен ('+esc(job.error)+'). Проверьте журнал и повторите запуск после устранения причины.</div>';
+    if(job.result?.stop_reason&&job.result.stop_reason!=='model_finished')html+='<div class="note">Причина остановки: '+esc(job.result.stop_reason)+'. Часть действий могла выполниться; полный результат не подтверждён.</div>';
+    const events=job.events.filter(e=>e.event);
+    if(events.length)html+='<details class="run-log" '+(job.state==='running'?'open':'')+'><summary>Ход выполнения · '+events.length+' действий</summary>'+events.map(e=>'<div><span>'+e.event.step+'. '+esc(e.event.tool)+'</span><span>'+esc(e.event.result.status==='error'?'Ошибка':e.event.result.status==='verified_draft'?'Черновик проверен':'Результат получен')+'</span></div>').join('')+'</details>';
+  }
+  $("thread").innerHTML=html;
+  bindSources($("thread"));
+  $("thread").querySelectorAll('[data-decision]').forEach(b=>b.onclick=()=>decideDraft(b.dataset.draft,b.dataset.decision));
+  $("thread").querySelectorAll('[data-download]').forEach(b=>b.onclick=()=>downloadDraft(b.dataset.download));
+}
+async function postJSON(path,body){return api(path,{method:'POST',headers:{'Content-Type':'application/json','X-BondScope-Action':'review'},body:JSON.stringify(body)});}
+async function runWorkflow(){
+  state.busy=true;state.job=null;$("progress").textContent='Запускаем проверку…';render();
+  try{
+    const created=await postJSON('/api/runs/start',{case_id:state.info.id,allow_repairs:state.check==='tables'&&$("allow-repairs").checked,mode:state.check});
+    sessionStorage.setItem('otk-run-'+state.info.id+'-'+state.check,created.run_id);
+    await pollRun(created.run_id);
+  }catch(err){$("progress").textContent=err.message;}
+  finally{state.busy=false;render();}
+}
+async function pollRun(runId){
+  do {
+    state.job=await api('/api/run?id='+encodeURIComponent(runId));
+    $("progress").textContent=stageNames[state.job.stage]||state.job.stage;
+    if(state.mode==="checks")render(); else {list();details();}
+    if(state.job.state!=='running')break;
+    await new Promise(resolve=>setTimeout(resolve,1200));
+  }while(true);
+}
+async function restoreRun(){
+  const id=sessionStorage.getItem('otk-run-'+state.info.id+'-'+state.check);
+  if(!id)return;
+  try {
+    state.job=await api('/api/run?id='+encodeURIComponent(id));
+    if(state.job.case_id!==state.info.id || state.job.mode!==state.check)throw Error('Case mismatch');
+    if(state.job.state==='running'){
+      state.busy=true;render();await pollRun(id);
+    }
+  }catch {state.job=null;sessionStorage.removeItem('otk-run-'+state.info.id+'-'+state.check);}
+  finally {state.busy=false;render();}
+}
+async function decideDraft(id,decision){
+  const d=state.job.result.outcome.drafts.find(d=>d.draft_id===id);
+  try{
+    await postJSON('/api/draft/decision',{run_id:state.job.run_id,draft_id:id,sha256:d.sha256,decision});
+    state.job=await api('/api/run?id='+encodeURIComponent(state.job.run_id));render();
+  }catch(err){$("progress").textContent=err.message;}
+}
+async function downloadDraft(id){
+  const d=state.job.result.outcome.drafts.find(d=>d.draft_id===id);
+  try{
+    const url='/api/draft/download?'+new URLSearchParams({run:state.job.run_id,draft:id,sha256:d.sha256});
+    const response=await fetch(url);
+    if(!response.ok){const body=await response.json();throw Error(body.error);}
+    const objectURL=URL.createObjectURL(await response.blob());
+    const a=document.createElement('a');a.href=objectURL;a.download=d.file.replace(/\.csv$/,'-reviewed.csv');a.click();
+    setTimeout(()=>URL.revokeObjectURL(objectURL),1000);
+  }catch(err){$("progress").textContent=err.message;}
+}
+
+function updateCaseMenu(cases){
+  const current=cases.find(c=>c.id===$("case-select").value);
+  $("case-selected-label").textContent=current?.name||"Выберите кейс";
+  $("case-picker-button").title=current?.name||"Выбрать кейс";
+  $("case-menu").querySelectorAll('[role="option"]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.case===$("case-select").value)));
+}
+function closeCaseMenu(){ $("case-menu").hidden=true;$("case-picker-button").setAttribute('aria-expanded','false'); }
+function setupCaseMenu(cases){
+  const button=$("case-picker-button"),menu=$("case-menu");
+  menu.innerHTML='<div class="menu-caption">Рабочие кейсы</div>'+cases.map(c=>'<button type="button" role="option" aria-selected="false" data-case="'+esc(c.id)+'"><span>'+esc(c.name)+'</span><span class="selection-tick" aria-hidden="true">✓</span></button>').join('');
+  const options=()=>Array.from(menu.querySelectorAll('[role="option"]'));
+  const open=()=>{if(state.busy)return;menu.hidden=false;button.setAttribute('aria-expanded','true');(options().find(b=>b.dataset.case===$("case-select").value)||options()[0])?.focus();};
+  button.onclick=()=>menu.hidden?open():closeCaseMenu();
+  button.onkeydown=e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();open();}};
+  options().forEach(b=>b.onclick=()=>{if(state.busy)return;$("case-select").value=b.dataset.case;closeCaseMenu();button.focus();$("case-select").onchange();});
+  menu.onkeydown=e=>{
+    const list=options(),i=list.indexOf(document.activeElement);
+    if(e.key==='Escape'){closeCaseMenu();button.focus();}
+    else if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){
+      e.preventDefault();const index=e.key==='Home'?0:e.key==='End'?list.length-1:(i+(e.key==='ArrowDown'?1:-1)+list.length)%list.length;list[index].focus();
+    }else if(e.key==='Tab')closeCaseMenu();
+  };
+  document.addEventListener('click',e=>{if(!e.target.closest('.case-picker'))closeCaseMenu();});
+}
+function documentThread(){
+  const job=state.job,o=job?.result?.outcome;
+  let html='<div class="titleline"><i class="checkicon">'+icon('papers')+'</i><h1>Условия и данные</h1></div><div class="meta">'+esc(state.info.name)+' · Согласованность кейса</div>';
+  if(!job)html+='<p class="finding">Можно ли выполнить то, что требуется от участников?</p><p>Сопоставим бриф, критерии оценки, словарь и доступные данные. Выделим противоречия, недостающие условия и требования, которые уже обеспечены материалами.</p><div class="note">Предложения по формулировкам будут показаны отдельно. Исходные документы останутся без изменений.</div>';
+  else{
+    html+='<span class="tag">'+esc(workflowStatus())+'</span>';
+    if(o?.document_checks){
+      html+='<div class="metrics"><div><strong>'+o.issue_count+'</strong><span>вопросов к организатору</span></div><div><strong>'+o.supported_count+'</strong><span>поддержанных требований</span></div></div>';
+      const names={supported:'Поддержано материалами',contradiction:'Противоречие',missing_input:'Не хватает входных данных',ambiguous:'Нужно уточнить условие',unknown:'Недостаточно оснований'};
+      for(const c of o.document_checks){
+        html+='<article class="issue"><span class="tag">'+names[c.status]+'</span>'+(c.assessment==='model_constraint_runtime_check'?' <span class="tag">Проверено по CSV</span>':'')+'<h3 class="document-title">'+esc(c.requirement)+'</h3><p>'+esc(c.analysis)+'</p><div class="document-refs">'+c.evidence.map(r=>sourceLink(r.file,r.line)).join(' ')+'</div>';
+        if(c.semantic_status)html+='<p class="muted">'+esc(c.semantic_status==='model_reviewed'?'Цитаты сверены с файлом; вывод прошёл модельную перепроверку.':'Вывод требует ручной проверки.')+'</p>';
+        if(c.semantic_review)html+='<details class="run-log"><summary>Основание перепроверки</summary><p>'+esc(c.semantic_review.reason)+'</p>'+c.semantic_review.evidence.map(r=>sourceLink(r.file,r.line)).join(' ')+'</details>';
+        if(c.unverified_candidate)html+='<details class="run-log"><summary>Исходный вывод — не подтверждён</summary><p>'+esc(c.unverified_candidate.analysis)+'</p></details>';
+        if(c.action)html+='<p><strong>Следующее действие.</strong> '+esc(c.action)+'</p>';
+        if(c.proposal_warning)html+='<p class="muted">'+esc(c.proposal_warning)+'</p>';
+        if(c.question)html+='<p><strong>Уточнить у автора.</strong> '+esc(c.question)+'</p>';
+        if(c.proposed_wording)html+='<details class="wording"><summary>Предложение для '+esc(c.target_file)+'</summary><blockquote>'+esc(c.proposed_wording)+'</blockquote><small>Нуждается в согласовании. Не применено.</small></details>';
+        html+='</article>';
+      }
+      if(o.review_stages?.length)html+='<details class="run-log"><summary>Этапы проверки</summary>'+o.review_stages.map(s=>'<div>'+esc(s.title)+' · рассмотрено '+(s.candidate_ids?.length ?? s.visible_files?.length ?? 0)+(s.candidate_ids?' выводов':' источников')+'</div>').join('')+'</details>';
+      if(o.audit_decisions?.length){
+        const decisions={keep:'Оставлено',dismiss:'Отклонено',duplicate:'Объединено'};
+        html+='<details class="run-log"><summary>Как проверены замечания</summary>'+o.audit_decisions.map(d=>{
+          const candidate=(o.candidate_checks||[]).find(c=>c.candidate_id===d.candidate_id);
+          return '<article><strong>'+esc(decisions[d.decision])+' · '+esc(candidate?.requirement||d.candidate_id)+'</strong><p>'+esc(d.reason)+'</p>'+d.evidence.map(r=>sourceLink(r.file,r.line)).join(' ')+'</article>';
+        }).join('')+'</details>';
+      }
+      html+='<details class="run-log"><summary>Что прочитано</summary>'+Object.entries(o.coverage).map(([f,status])=>'<div>'+esc(f)+' · '+esc({read:'прочитано',empty:'пусто',truncated:'прочитано частично',unsupported:'формат не поддержан',unsupported_encoding:'кодировка не поддержана'}[status]||status)+'</div>').join('')+'</details><p class="muted">'+o.limitations.map(esc).join(' ')+'</p>';
+    }
+    if(job.state==='failed')html+='<div class="note">Не удалось завершить проверку ('+esc(job.error)+'). Исправления не применялись.</div>';
+  }
+  $("thread").innerHTML=html;bindSources($("thread"));
+}

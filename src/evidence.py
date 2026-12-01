@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 
+from model_config import get_model, completion_options
 import bondscope
 
 QUESTION = "Требует ли рубрика расчёта спреда и позволяют ли материалы MVP его выполнить?"
@@ -112,6 +113,7 @@ def review(client, model):
     response = client.chat.completions.create(
         model=model,
         response_format=review_format(passages),
+        **completion_options(model, 3500), timeout=120,
         messages=[
             {"role": "system", "content": instructions},
             {
@@ -207,7 +209,7 @@ def main():
         try:
             result = review(
                 OpenAI(api_key=key, timeout=30, max_retries=1),
-                os.getenv("LLM_MODEL") or "gpt-4.1-mini",
+                get_model(),
             )
         except APIError as exc:
             parser.exit(1, f"API request failed: {type(exc).__name__}\n")

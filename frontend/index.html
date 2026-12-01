@@ -16,8 +16,9 @@
 <div class="shell">
 <nav aria-label="Рабочее пространство">
 <div class="brand"><img class="mark" src="/mark.svg?v=otk" alt=""><strong>ОТК<span class="brand-suffix">.ai</span></strong></div>
+<div class="case-picker"><span id="case-label">Кейс</span><input id="case-select" type="hidden"><button id="case-picker-button" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="case-menu" aria-label="Выбрать кейс"><span id="case-selected-label">Выберите кейс</span><svg><use href="#arrow"/></svg></button><div id="case-menu" role="listbox" aria-labelledby="case-label" hidden></div></div>
 <div class="navtitle">Рабочее пространство</div>
-<button id="checks" class="navitem" aria-pressed="true"><svg><use href="#inbox"/></svg>Проверки<span class="count">1</span></button>
+<button id="checks" class="navitem" aria-pressed="true"><svg><use href="#inbox"/></svg>Проверки<span class="count" id="check-total">2</span></button>
 <button id="files" class="navitem" aria-pressed="false"><svg><use href="#papers"/></svg>Материалы<span class="count" id="total">—</span></button>
 <div class="profile"><span class="avatar">СС</span><div>София Сербина<small>Организатор</small></div></div>
 </nav>
@@ -27,7 +28,7 @@
 <main>
 <header class="top"><span id="crumb">Проверки</span><span class="slash">/</span><strong id="case-crumb">…</strong><button id="details-toggle" aria-controls="details" aria-expanded="true" title="Детали кейса" aria-label="Детали кейса"><svg><use href="#panel"/></svg></button></header>
 <div class="scroll" id="thread" aria-live="polite"></div>
-<footer id="actions"><div id="progress" role="status"></div><button id="run" class="primary" disabled><svg><use href="#play"/></svg><span>Запустить проверку</span></button></footer>
+<footer id="actions"><div><div id="progress" role="status"></div><label id="repair-choice"><input type="checkbox" id="allow-repairs"> Создавать исправленные черновики</label></div><button id="run" class="primary" disabled><svg><use href="#play"/></svg><span>Проверить</span></button></footer>
 </main>
 <aside id="details" class="details"><header><h2 id="context-title">Основания</h2><button id="close-details" title="Скрыть детали" aria-label="Скрыть детали"><svg><use href="#close"/></svg></button></header><div id="details-body"></div></aside>
 </div></body></html>

@@ -12,6 +12,7 @@ from openai import OpenAI
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+from model_config import get_model, completion_options
 import bondscope
 from case_tools import read_table
 from review_agent import DEFAULT_GOAL, run_agent
@@ -76,7 +77,7 @@ def main():
     results = []
     with OpenAI(api_key=key, timeout=45, max_retries=1) as client:
         for case, goal, variant in scenarios:
-            results.append(check_scenario(client, os.getenv("LLM_MODEL") or "gpt-4.1-mini", case, goal, variant))
+            results.append(check_scenario(client, get_model(), case, goal, variant))
     raise SystemExit(0 if all(results) else 1)
 
 
