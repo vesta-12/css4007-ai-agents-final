@@ -1,0 +1,19 @@
+{
+  "case_id": "upload_57d8c725b7cb48c28bee75c8",
+  "run_id": "58cb4c6d14c24f8b8b3a9a4f606213bd",
+  "test_suite": {
+    "passed": 153,
+    "failed": 0
+  },
+  "model_calls": 0,
+  "plans": 8,
+  "checks": {
+    "overview_order": true,
+    "detail_auto_expansion": true,
+    "copy_manual_selection_fallback": true,
+    "report_request_parity": true,
+    "existing_approval_and_archive_preserved": true,
+    "stale_and_tampered_plans_withheld": true
+  },
+  "automatic_clipboard": "not_confirmed_in_embedded_browser"
+}

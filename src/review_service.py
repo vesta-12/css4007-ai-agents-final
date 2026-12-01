@@ -109,7 +109,18 @@ class ReviewService:
                     'spread': case_id == 'bondscope',
                     'has_csv': any(n.lower().endswith('.csv') for n in snapshot.raw),
                     'can_configure': case_id not in PROFILES and case_id != 'attendance_demo' and sum(n.lower().endswith('.csv') for n in snapshot.raw) >= 2}
-            return build_overview(case_id, list(records.values()), caps)
+            overview = build_overview(case_id, list(records.values()), caps)
+            from action_plans import plans_for_record
+            overview['next_steps'] = []
+            for review in overview['reviews']:
+                if review['state'] != 'finished': continue
+                record = records[review['run_id']]
+                if record.get('archived'):
+                    record = self.archived(review['run_id'], mask_export=False)
+                plan = plans_for_record(record, snapshot)
+                overview['next_steps'].extend(plan['items'])
+            overview['next_steps'].sort(key=lambda p: (p['phase'], p['mode'], p['index']))
+            return overview
 
     def case_report(self, case_id, name):
         from case_report import assemble, render_html
@@ -207,6 +218,9 @@ class ReviewService:
                     result['revalidated'] = False
             if not result['sources_current'] and result.get('result'):
                 result['result']['outcome']['export_eligible'] = False
+            from action_plans import plans_for_record
+            raw_record = self.public_job(run_id, job) if job else self.archived(run_id, mask_export=False)
+            result['next_steps'] = plans_for_record(raw_record, current)
             return result
 
     def verified_bytes(self, job, draft_id, sha256):

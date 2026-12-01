@@ -44,6 +44,7 @@ function paintOverview(){
   if(o.capabilities.can_configure)html+='<div class="mapping-entry"><p>Укажите, какие записи и значения подтверждают друг друга.</p><button class="secondary" id="configure-mapping" '+(state.busy?'disabled':'')+'>'+(o.capabilities.tables?'Правила сопоставления':'Настроить сопоставление')+'</button></div>';
   if(o.capabilities.has_csv&&!o.capabilities.tables)html+='<p class="note">Таблицы доступны в материалах и анализе условий. Для автоматического сопоставления нужно отдельно задать ключи и подтверждающий источник; для этого кейса правила ещё не настроены.</p>';
   if(o.reviews.some(r=>r.state==='stale'))html+='<p class="note">Есть результаты по прежней версии материалов или правил. Они сохранены в истории и не включены в счётчики актуальных замечаний.</p>';
+  if(o.next_steps?.length)html+='<section class="overview-section"><h2>С чего начать</h2><p class="muted">Сначала ключи, правила и основания; затем уточнение данных и разрешённые исправления. Порядок рекомендован, задачи никому не назначены.</p><ol class="action-order">'+o.next_steps.slice(0,5).map(p=>'<li><strong>'+esc(p.title)+'</strong><p>'+esc(p.next_action)+'</p><small>'+esc(p.owner)+' · '+esc(p.context)+'</small><button class="back" data-open-run="'+esc(p.run_id)+'" data-mode="'+p.mode+'" data-index="'+p.index+'">План и основания →</button></li>').join('')+'</ol>'+(o.next_steps.length>5?'<p class="muted">Показаны первые 5 из '+o.next_steps.length+' действий. Полный план — в проверках и скачиваемом отчёте.</p>':'')+'</section>';
   const findings=o.findings.filter(f=>!state.overviewFilter||state.overviewFilter==='all'||f.group===state.overviewFilter);
   const groupNames={problems:'Проблема',missing_inputs:'Не хватает данных',questions:'Нужно уточнить'};
   html+='<section class="overview-section"><h2>Что требует внимания</h2>';
@@ -66,7 +67,7 @@ async function openWorkspaceRun(id,mode,index){
     if(mode==='spread')state.report={...job.result.outcome,status:job.result.outcome.report_status};
     sessionStorage.setItem('otk-run-'+state.info.id+'-'+mode,id);
     await render();
-    if(index!==undefined)$('finding-'+index)?.scrollIntoView({block:'center',behavior:'smooth'});
+    if(index!==undefined){const finding=$('finding-'+index);const plan=finding?.querySelector('.next-step');if(plan)plan.open=true;finding?.scrollIntoView({block:'center',behavior:'smooth'});}
     if(job.state==='running'){state.busy=true;await pollRun(id);state.busy=false;render();}
   }catch(err){$('progress').textContent=err.message;state.busy=false;}
 }

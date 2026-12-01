@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from html import escape
 
 from archive_replay import restore
+from action_plans import plans_for_record
 from case_overview import build_overview
 from case_tools import fingerprint
 from evidence_audit import seal_references
@@ -78,6 +79,7 @@ def assemble(run, name, records, overview):
             record['sources_current'] = False
             section['state'] = 'stale'
         if section['state'] != 'finished': continue
+        section['next_steps'] = plans_for_record(record, run)['items']
         section['state'] = outcome.get('status', 'partial')
         section['provisional'] = section['state'] in ('partial', 'failed')
         try:
@@ -137,7 +139,7 @@ def assemble(run, name, records, overview):
             section['limitations'] = list(outcome.get('limitations', []))
         except (ValueError, OSError, KeyError, TypeError, IndexError, AttributeError, csv.Error):
             # Never let broken citations or tampered drafts become portable assertions.
-            section.update(state='invalid', findings=[], changes=[], drafts=[], coverage={}, baseline=None,
+            section.update(state='invalid', findings=[], changes=[], drafts=[], coverage={}, baseline=None, next_steps=[],
                            limitations=['Выводы исключены: не удалось подтвердить источники или воспроизвести результат. Повторите проверку в ОТК.'])
             record['state'] = 'failed'
     summary = build_overview(run.case_id, counted, overview['capabilities'])
@@ -191,6 +193,16 @@ def render_html(report):
             if finding.get('question'): body += '<h5>Вопрос организатору</h5>'+para(finding['question'])
             if finding.get('proposal'): body += '<div class="notice"><h5>Предложение формулировки — не применено</h5>'+para(finding.get('target'))+para(finding['proposal'])+'</div>'
             body += links(finding)+'</article>'
+        if section.get('next_steps'):
+            body += '<h4>План действий</h4>'+para('Порядок и адресаты рекомендованы. Запросы не отправлены; новые требования и данные не создавались.', 'muted')
+            for plan in section['next_steps']:
+                body += '<article><h4>'+text(plan['title'])+'</h4>'+para(plan['context'],'muted')
+                body += para('Кому адресовать: '+plan['owner'])+para('Следующее действие: '+plan['next_action'])
+                if plan['dependency']: body += para(plan['dependency'],'notice')
+                if plan['needed']: body += '<h5>Что уточнить или получить</h5><ul>'+''.join('<li>'+text(x)+'</li>' for x in plan['needed'])+'</ul>'
+                body += '<h5>Что сделает агент</h5>'+para(plan['agent_action'])+'<h5>Когда вопрос решён</h5>'+para(plan['done_when'])
+                if plan['request_text']: body += '<h5>Черновик запроса — не отправлен</h5><pre>'+text(plan['request_text'])+'</pre>'
+                body += '</article>'
         if section.get('baseline'): body += '<h4>Объявленный baseline</h4>'+table(['Показатель','Значение'],[(k,json.dumps(v,ensure_ascii=False)) for k,v in section['baseline'].items()])
         if section['changes']:
             body += '<h4>Проверенные изменения в копиях</h4>'+para('Исходники не перезаписаны. Принятие версии разрешает скачивание копии и не означает исправление всех замечаний.')

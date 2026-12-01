@@ -281,7 +281,7 @@ function workflowThread(){
         html+='<h2>Проверенные изменения</h2><div class="csv-scroll"><table class="csv-table"><thead><tr><th>Ячейка</th><th>Было</th><th>Стало</th><th>Основание</th></tr></thead><tbody>'+o.changes.map(c=>'<tr><td>'+sourceLink(c.file,c.line)+'<br><code>'+esc(c.column)+'</code></td><td>'+shownValue(c.before)+'</td><td>'+shownValue(c.after)+'</td><td>'+(c.source?sourceLink(c.source.file,c.source.line):'Правило нормализации')+'</td></tr>').join('')+'</tbody></table></div>';
       }
       html+='<h2 class="section-heading">Что требует внимания</h2>';
-      html+=o.recommendations.length?o.recommendations.map((r,index)=>'<article class="issue" id="finding-'+index+'"><h3>'+esc(r.title)+'</h3><div class="meta">'+esc(Object.entries(r.key).map(([k,v])=>k+' = '+JSON.stringify(v)).join(' · '))+'</div>'+sourceLink(r.file,r.line)+'<p>'+esc(r.action)+'</p>'+(r.source_value!==undefined&&r.source_value!==null?'<p>В таблице: '+shownValue(r.before)+' · в источнике: '+shownValue(r.source_value)+'</p>':'')+(r.source?sourceLink(r.source.file,r.source.line):'')+(r.source_rows||[]).map(x=>'<div>'+sourceLink(x.file,x.line)+'<code> '+esc(JSON.stringify(x.values))+'</code></div>').join('')+'</article>').join(''):'<p class="muted">'+(o.reconciliation_current?'В проверенном сопоставлении нерешённых замечаний нет.':o.baseline?'Результат относится только к объявленному baseline. Согласованность всего кейса отдельно не проверялась.':'Нет полного результата сопоставления. Это не подтверждает отсутствие ошибок.')+'</p>';
+      html+=o.recommendations.length?o.recommendations.map((r,index)=>'<article class="issue" id="finding-'+index+'"><h3>'+esc(r.title)+'</h3><div class="meta">'+esc(Object.entries(r.key).map(([k,v])=>k+' = '+JSON.stringify(v)).join(' · '))+'</div>'+sourceLink(r.file,r.line)+'<p>'+esc(r.action)+'</p>'+(r.source_value!==undefined&&r.source_value!==null?'<p>В таблице: '+shownValue(r.before)+' · в источнике: '+shownValue(r.source_value)+'</p>':'')+(r.source?sourceLink(r.source.file,r.source.line):'')+(r.source_rows||[]).map(x=>'<div>'+sourceLink(x.file,x.line)+'<code> '+esc(JSON.stringify(x.values))+'</code></div>').join('')+nextStepHTML(jobPlan(index))+'</article>').join(''):'<p class="muted">'+(o.reconciliation_current?'В проверенном сопоставлении нерешённых замечаний нет.':o.baseline?'Результат относится только к объявленному baseline. Согласованность всего кейса отдельно не проверялась.':'Нет полного результата сопоставления. Это не подтверждает отсутствие ошибок.')+'</p>';
       for(const d of o.drafts){
         const decision=job.decisions[d.draft_id]?.decision;
         html+='<article class="issue"><h3>Исправленный файл · '+esc(d.file)+'</h3><p class="muted">Версия '+d.revision+' · '+esc(d.sha256.slice(0,12))+'…</p><p>Скачивается копия с подтверждёнными правками. Нерешённые замечания остаются; исходники сохранены.</p>';
@@ -300,7 +300,7 @@ function workflowThread(){
     if(events.length)html+='<details class="run-log" '+(job.state==='running'?'open':'')+'><summary>Ход выполнения · '+events.length+' действий</summary>'+events.map(e=>'<div><span>'+e.event.step+'. '+esc(e.event.tool)+'</span><span>'+esc(e.event.result.status==='error'?'Ошибка':e.event.result.status==='verified_draft'?'Черновик проверен':'Результат получен')+'</span></div>').join('')+'</details>';
   }
   $("thread").innerHTML=html;
-  bindSources($("thread"));
+  bindSources($("thread"));bindRequestCopies($("thread"));
   $("thread").querySelectorAll('[data-decision]').forEach(b=>b.onclick=()=>decideDraft(b.dataset.draft,b.dataset.decision));
   $("thread").querySelectorAll('[data-download]').forEach(b=>b.onclick=event=>{event.preventDefault();downloadDraft(b.dataset.download);});
 }
@@ -380,6 +380,27 @@ function setupCaseMenu(cases){
   };
   if(!button.dataset.bound){document.addEventListener('click',e=>{if(!e.target.closest('.case-picker'))closeCaseMenu();});button.dataset.bound='true';}
 }
+function nextStepHTML(plan){
+  if(!plan)return '';
+  return '<details class="next-step"><summary>Как решить · '+esc(plan.can_fix?'доступен черновик исправления':plan.owner)+'</summary><div class="next-step-body">'+
+    '<p><strong>Следующее действие.</strong> '+esc(plan.next_action)+'</p>'+
+    (plan.dependency?'<p class="note">'+esc(plan.dependency)+'</p>':'')+
+    (plan.needed.length?'<h4>Что уточнить или получить</h4><ul>'+plan.needed.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')+
+    '<p><strong>Что сделает агент.</strong> '+esc(plan.agent_action)+'</p><p><strong>Когда вопрос решён.</strong> '+esc(plan.done_when)+'</p>'+
+    (plan.request_text?'<label class="field-label" for="request-'+esc(plan.id)+'">Черновик запроса · не отправлен</label><textarea class="request-draft" id="request-'+esc(plan.id)+'" readonly rows="6">'+esc(plan.request_text)+'</textarea><button class="secondary" data-copy-request="'+esc(plan.id)+'">Скопировать запрос</button><span class="copy-status" role="status"></span>':'')+
+    '</div></details>';
+}
+function bindRequestCopies(root){
+  root.querySelectorAll('[data-copy-request]').forEach(button=>button.onclick=async()=>{
+    const field=document.getElementById('request-'+button.dataset.copyRequest);
+    const status=button.nextElementSibling;
+    field.focus();field.select();status.textContent='Текст выделен — нажмите ⌘C или Ctrl+C';
+    try{await navigator.clipboard.writeText(field.value);status.textContent='Скопировано';}
+    catch{field.focus();field.select();status.textContent='Текст выделен — нажмите ⌘C или Ctrl+C';}
+  });
+}
+function jobPlan(index){return state.job?.next_steps?.items.find(p=>p.index===index);}
+
 function documentThread(){
   const job=state.job,o=job?.result?.outcome;
   let html='<div class="titleline"><i class="checkicon">'+icon('papers')+'</i><h1>Условия и данные</h1></div><div class="meta">'+esc(state.info.name)+' · Согласованность кейса</div>';
@@ -398,7 +419,7 @@ function documentThread(){
         if(c.proposal_warning)html+='<p class="muted">'+esc(c.proposal_warning)+'</p>';
         if(c.question)html+='<p><strong>Уточнить у автора.</strong> '+esc(c.question)+'</p>';
         if(c.proposed_wording)html+='<details class="wording"><summary>Предложение для '+esc(c.target_file)+'</summary><blockquote>'+esc(c.proposed_wording)+'</blockquote><small>Нуждается в согласовании. Не применено.</small></details>';
-        html+='</article>';
+        html+=nextStepHTML(jobPlan(index))+'</article>';
       }
       if(o.review_stages?.length)html+='<details class="run-log"><summary>Этапы проверки</summary>'+o.review_stages.map(s=>'<div>'+esc(s.title)+' · рассмотрено '+(s.candidate_ids?.length ?? s.visible_files?.length ?? 0)+(s.candidate_ids?' выводов':' источников')+'</div>').join('')+'</details>';
       if(o.audit_decisions?.length){
@@ -412,7 +433,7 @@ function documentThread(){
     }
     if(job.state==='failed')html+='<div class="note">Не удалось завершить проверку ('+esc(job.error)+'). Исправления не применялись.</div>';
   }
-  $("thread").innerHTML=html;bindSources($("thread"));
+  $("thread").innerHTML=html;bindSources($("thread"));bindRequestCopies($("thread"));
 }
 
 function runNotice(job){return (job.sources_current===false?'<div class="note">Материалы или правила изменились после этого запуска. Выводы относятся к прежним файлам; повторите проверку.</div>':'')+(job.archived?'<p class="muted">Сохранённый результат. '+(job.revalidated?'Исправления повторно проверены программой без обращения к модели. Скачивание доступно для принятой версии.':'Скачивание исправлений доступно только после проверки их целостности и актуальности.')+'</p>':'')+(job.state!=='running'&&job.history_saved===false?'<p class="note">Не удалось сохранить историю на диск. Этот результат доступен только до перезапуска сервера.</p>':'');}

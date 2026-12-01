@@ -268,3 +268,15 @@ button:disabled { cursor: default; opacity: .5; }
 .overview-report { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin:16px 0 24px; }
 .overview-report a { text-decoration:none; font-size:12px; white-space:nowrap; }
 .overview-report .muted { font-size:12px; }
+
+.next-step { margin-top:16px; border-top:1px solid #e5e5e8; padding-top:12px; }
+.next-step summary { cursor:pointer; font-weight:600; font-size:13px; }
+.next-step-body { padding:6px 0; font-size:13px; }
+.next-step h4 { margin:14px 0 6px; font-size:13px; }
+.request-draft { width:100%; resize:vertical; padding:12px; border:1px solid #d8d8dc; border-radius:7px; background:#fafafa; color:inherit; font:12px/1.6 -apple-system,BlinkMacSystemFont,sans-serif; margin:8px 0; }
+.copy-status { font-size:12px; color:#65656d; margin-left:8px; }
+.action-order { padding-left:22px; }
+.action-order li { padding:12px 0; border-bottom:1px solid #e8e8eb; }
+.action-order p { margin:6px 0; }
+.action-order small { display:block; color:#72727b; font-size:12px; overflow-wrap:anywhere; }
+.action-order button { margin-top:7px; }
