@@ -1,0 +1,60 @@
+{
+  "date": "2026-12-02",
+  "case": "LoopTrace",
+  "case_id": "upload_d4b8514f68e54b2da13c271b",
+  "table_run_id": "2ae24af6aeb34acead68557c18f510cf",
+  "document_run_id": "a3daec51e42a4adcbae6323084743fb6",
+  "models": {
+    "tables": "gpt-5.6-luna",
+    "documents": "gpt-5.6-terra",
+    "report_and_actions": "deterministic; 0 model calls"
+  },
+  "table_result": {
+    "changed_cells": 6,
+    "unresolved": 18,
+    "csv_sha256": "b921146cd6495cbb894de259726d1218552275abbb6b9702a5279a38f9f64cd7",
+    "exact_manual_csv_match": true,
+    "originals_unchanged": true
+  },
+  "document_result": {
+    "observed_findings": 4,
+    "manual_semantic_expectations_covered": 5,
+    "all_76_quoted_references_exact": true,
+    "all_9_materials_read": true
+  },
+  "browser_checks": {
+    "widths_fitting_sidebar_and_viewport": [
+      1440,
+      1024,
+      730,
+      390
+    ],
+    "aligned_material_rows": 9,
+    "real_progress_seen": [
+      "queued",
+      "reasoning",
+      "verifying"
+    ],
+    "required_placeholder_disabled_hidden": true,
+    "enum_two_separate_values": true,
+    "approved_download": true,
+    "rejection_removed_download": true,
+    "downloaded_csv_matches": true,
+    "downloaded_html_internal_links": 104,
+    "downloaded_html_external_assets": 0,
+    "console_errors": 0
+  },
+  "restart_checks": {
+    "archived_revalidated": true,
+    "approval_retained": true,
+    "csv_export": true,
+    "report_export": true,
+    "model_calls": 0
+  },
+  "unit_tests_passed": 158,
+  "failed_run_preserved": "77ed0df950994f28bc4a75f2c145585e",
+  "failure_fixed": "Luna attempted premature final response; enforce repair and inspect before finalization",
+  "remaining_scope": "This verifies the declared synthetic workflow, not arbitrary datasets or all final academic requirements.",
+  "pycharm_transfer": "blocked by filesystem write permissions; no changes copied",
+  "preview_url": "http://127.0.0.1:8779/"
+}

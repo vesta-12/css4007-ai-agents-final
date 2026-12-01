@@ -4,7 +4,7 @@ const importRoles={brief:'Условия',rubric:'Критерии',dictionary:'
 
 async function loadWorkspaceCase(id){
   state.info=await api('/api/case?case='+encodeURIComponent(id));
-  state.job=null;state.report=null;state.overview=null;state.overviewFilter='all';
+  state.job=null;state.runError=null;state.restoring=null;state.report=null;state.overview=null;state.overviewFilter='all';
   $('case-select').value=id;sessionStorage.setItem('otk-case',id);
   updateCaseMenu(state.cases);selectCaseCheck();
   $('case-crumb').textContent=state.info.name;$('total').textContent=names().length;
@@ -53,10 +53,10 @@ function paintOverview(){
   if(o.counts.draft_cells)html+='<div class="note"><h3>Исправления находятся в черновиках</h3><p>'+o.counts.draft_cells+' изменений ячеек · '+o.counts.approved_drafts+' принятых версий. Исходники сохранены. Откройте проверку таблиц для сравнения версий. Перед скачиванием сохранённой версии программа проверяет исходники, правила и исправления без нового обращения к модели.</p></div>';
   if(o.history.length)html+='<details class="run-log"><summary>История проверок · '+o.history.length+'</summary>'+o.history.map(r=>'<div><span>'+esc(modes[r.mode])+' · '+esc(new Date(r.created_at*1000).toLocaleString('ru-RU'))+(r.sources_current?'':' · прежние материалы')+'</span><button class="back" data-open-run="'+esc(r.run_id)+'" data-mode="'+r.mode+'">Открыть</button></div>').join('')+'</details>';
   html+='<p class="muted overview-note">'+o.notes.map(esc).join(' ')+'</p>';
-  $('thread').innerHTML=html;
+  $('thread').innerHTML=runningNotice()+html;
   if($('configure-mapping'))$('configure-mapping').onclick=openMapping;
   $('thread').querySelectorAll('[data-open-run]').forEach(b=>{b.disabled=state.busy;b.onclick=()=>openWorkspaceRun(b.dataset.openRun,b.dataset.mode,b.dataset.index);});
-  $('thread').querySelectorAll('[data-start-mode]').forEach(b=>b.onclick=async()=>{if(state.busy)return;state.check=b.dataset.startMode;state.job=null;state.mode='checks';await render();await run();});
+  $('thread').querySelectorAll('[data-start-mode]').forEach(b=>b.onclick=async()=>{if(state.busy)return;state.check=b.dataset.startMode;state.job=null;state.runError=null;state.restoring=null;state.mode='checks';await render();await run();});
 }
 
 async function openWorkspaceRun(id,mode,index){

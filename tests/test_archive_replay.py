@@ -98,6 +98,21 @@ class ArchiveReplayTests(unittest.TestCase):
                 with self.assertRaises(ValueError): self.restarted.export(*args)
         self.factory.assert_not_called()
 
+    def test_legacy_inspection_version_is_preserved_and_unknown_version_rejected(self):
+        from case_tools import CaseRun
+        original_init=CaseRun.__init__
+        def legacy_init(run,case_id):
+            original_init(run,case_id);run.reconciliation_version=1
+        with patch.object(CaseRun,'__init__',legacy_init):
+            job,draft,args=self.prepare()
+        path=self.restarted.archive_path(args[0]);record=json.loads(path.read_text())
+        record.pop('reconciliation_version');path.write_text(json.dumps(record))
+        self.assertTrue(self.restarted.get(args[0])['revalidated'])
+        self.assertTrue(self.restarted.export(*args)[1])
+        record['reconciliation_version']=99;path.write_text(json.dumps(record))
+        with self.assertRaises(ValueError):self.restarted.export(*args)
+        self.factory.assert_not_called()
+
     def test_approval_is_bound_to_exact_hash(self):
         job, draft, args = self.prepare()
         path = self.restarted.archive_path(args[0])

@@ -39,7 +39,7 @@ def build_overview(case_id, records, capabilities):
             for index, item in enumerate(recommendations):
                 reason = item.get('reason', '')
                 group = ('problems' if reason in ('conflicting_existing_value', 'conflicting_existing_price', 'invalid_source_value') else
-                         'missing_inputs' if reason in ('missing_or_ambiguous_confirmation', 'incomplete_target_key') else 'questions')
+                         'missing_inputs' if reason in ('missing_or_ambiguous_confirmation', 'incomplete_target_key', 'unconfirmed_existing_value') else 'questions')
                 counts[group] += 1
                 findings.append({'group': group, 'title': item.get('title', 'Запись требует проверки'),
                                  'text': item.get('action', ''), 'action': '', 'run_id': record['run_id'], 'mode': mode,

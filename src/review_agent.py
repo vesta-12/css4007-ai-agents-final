@@ -88,6 +88,19 @@ def dispatch(run, name, arguments):
     return methods[name](**args)
 
 
+def next_tool_choice(run, allow_repairs):
+    """Enforce the authorized repair/verify cycle; the model still selects arguments."""
+    if not allow_repairs or not run.profile:
+        return 'auto'
+    latest = next((t['result'] for t in reversed(run.trace)
+                   if t['tool'] == 'inspect_table' and t['result'].get('reconciliation_checked')), None)
+    if latest and latest['revision'] != run.revision:
+        return {'type': 'function', 'function': {'name': 'inspect_table'}}
+    if latest and any(f['repairable'] for f in latest['findings']):
+        return {'type': 'function', 'function': {'name': 'repair_table'}}
+    return 'auto'
+
+
 def final_format(step_ids):
     return {"type": "json_schema", "json_schema": {
         "name": "review_summary", "strict": True, "schema": {
@@ -141,7 +154,7 @@ def run_agent(client, model, case_id, goal, max_steps=10, max_calls=12, allow_re
         successful = [t["step"] for t in run.trace if t["result"].get("status") != "error"]
         try:
             response = client.chat.completions.create(
-                model=model, messages=messages, tools=tools_for(case_id), tool_choice="auto",
+                model=model, messages=messages, tools=tools_for(case_id), tool_choice=next_tool_choice(run, allow_repairs),
                 parallel_tool_calls=False, response_format=final_format(successful), **completion_options(model, tools=True), timeout=120)
         except APIError as exc:
             stop, error = "api_error", type(exc).__name__

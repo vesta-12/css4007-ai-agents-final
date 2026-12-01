@@ -60,6 +60,7 @@ def index_rows(table, key):
 class CaseRun:
     def __init__(self, case_id):
         self.case_id = case_id
+        self.reconciliation_version = 2
         self.profile = reconciliation_profile(case_id)
         self.materials = bondscope.list_materials(case_id)
         self.folder = bondscope.ROOT / "cases" / case_id
@@ -217,6 +218,10 @@ class CaseRun:
                     finding["source"] = {"file": p["source"], "line": register["lines"][matches[0]],
                                          "column": source_value, "record_id": register["rows"][matches[0]][p["source_id"]] if p["source_id"] is not None else register["lines"][matches[0]], "record_id_column": p["source_id"]}
                 findings.append(finding)
+            elif not matches and self.reconciliation_version >= 2:
+                findings.append(dict(base, column=target_value, before=row[target_value], after=None,
+                                     rule=None, repairable=False, reason="unconfirmed_existing_value",
+                                     evidence=refs_for("fill_from_register")))
             elif matches and row[target_value] != value:
                 findings.append(dict(base, column=target_value, before=row[target_value], after=None,
                                      source_value=value, rule=None, repairable=False, reason=p["conflict_reason"],

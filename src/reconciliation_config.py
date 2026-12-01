@@ -163,9 +163,16 @@ def preview(root, payload):
                          if line in ([profile['policy'][rule], profile['policy']['authority']] if rule == 'fill_from_register' else [profile['policy'][rule]]) and line]
                   for rule in ('trim_key', 'fill_from_register')}
     findings = run.reconciliation_findings({n:read_table(run.raw[n]) for n in (profile['target'],profile['source'])}, policy_refs=references)
+    warnings = []
+    if data['allowed_values'] is not None:
+        observed = {r[data['source_value']] for r in read_table(run.raw[data['source']])['rows'] if r[data['source_value']].strip()}
+        if observed and not observed.intersection(data['allowed_values']):
+            warnings.append('Ни одно непустое значение выбранного источника не входит в допустимый список. '
+                            'Заполнение ячеек будет заблокировано. Проверьте поле и список: каждое значение вводится с новой строки; '
+                            'строка «returned и not_returned» считается одним значением.')
     # Revalidate bytes immediately before reporting the preview.
     validate(root, data)
-    return {'preview_id': digest(canonical(data)), 'configuration': data,
+    return {'preview_id': digest(canonical(data)), 'configuration': data, 'warnings': warnings,
             'repairable_now': sum(f['repairable'] for f in findings), 'needs_decision': sum(not f['repairable'] for f in findings),
             'findings_count': len(findings), 'sample': [{k:f.get(k) for k in ('file','line','column','before','after','reason','repairable')} for f in findings[:20]],
             'notes': ['Предпросмотр ничего не изменяет. После нормализации ключей могут появиться дополнительные подтверждённые заполнения.',

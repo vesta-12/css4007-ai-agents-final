@@ -33,7 +33,8 @@ class ReviewService:
         return path
 
     def public_job(self, run_id, job):
-        return {'run_id': run_id, 'case_id': job['run'].case_id, 'created_at': job.get('created_at', 0),
+        return {'run_id': run_id, 'case_id': job['run'].case_id,
+                'reconciliation_version': job['run'].reconciliation_version, 'created_at': job.get('created_at', 0),
                 'source_hashes': {name: fingerprint(raw) for name, raw in job['run'].raw.items()},
                 'profile_hash': fingerprint(json.dumps(job['run'].profile, sort_keys=True, ensure_ascii=False).encode()),
                 **{k: job[k] for k in ('state', 'mode', 'stage', 'events', 'result', 'decisions', 'error')},

@@ -24,7 +24,7 @@ from case_ingest import import_case, case_metadata, MAX_TOTAL
 from case_profiles import reconciliation_profile
 from reconciliation_config import settings as reconciliation_settings, preview as reconciliation_preview
 
-ASSETS = {"/mapping.js": ("mapping.js", "text/javascript"), "/workspace.js": ("workspace.js", "text/javascript"), "/mark.svg": ("mark.svg", "image/svg+xml"), "/": ("index.html", "text/html"), "/inbox.css": ("inbox.css", "text/css"),
+ASSETS = {"/run-progress.js": ("run-progress.js", "text/javascript"), "/mapping.js": ("mapping.js", "text/javascript"), "/workspace.js": ("workspace.js", "text/javascript"), "/mark.svg": ("mark.svg", "image/svg+xml"), "/": ("index.html", "text/html"), "/inbox.css": ("inbox.css", "text/css"),
           "/inbox.js": ("inbox.js", "text/javascript")}
 REVIEW_LOCK = threading.Lock()
 CASE_NAMES = {"femtech_buildathon": "WWAI · FemTech Buildathon", "decentrathon_support": "Decentrathon · Support Copilot", "shift_planner_control": "ShiftPlanner · согласованный вариант", "shift_planner": "ShiftPlanner · условия и данные", "bondscope": "BondScope", "volunteer_shifts": "Волонтёрские смены",

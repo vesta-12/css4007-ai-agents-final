@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ОТК.ai · Проверка кейсов</title><link rel="icon" href="/mark.svg?v=otk" type="image/svg+xml"><link rel="stylesheet" href="/inbox.css"><script defer src="/mapping.js"></script><script defer src="/workspace.js"></script><script defer src="/inbox.js"></script></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ОТК.ai · Проверка кейсов</title><link rel="icon" href="/mark.svg?v=otk" type="image/svg+xml"><link rel="stylesheet" href="/inbox.css"><script defer src="/run-progress.js"></script><script defer src="/mapping.js"></script><script defer src="/workspace.js"></script><script defer src="/inbox.js"></script></head>
 <body>
 <svg class="sprite" aria-hidden="true"><defs>
 <symbol id="inbox" viewBox="0 0 24 24"><path d="M3 14l3-9h12l3 9v5H3z M3 14h5l2 3h4l2-3h5"/></symbol>
@@ -61,7 +61,7 @@
 <details class="mapping-options"><summary>Ограничения и пробелы в ключах</summary>
 <label class="mapping-field">Удалять внешние пробелы в поле ключа<select id="mapping-trim"></select></label>
 <p class="muted">Только в целевой таблице, при единственном совпадении и без объединения разных записей. Ведущие нули и регистр сохраняются.</p>
-<label class="mapping-field">Допустимые значения<textarea id="mapping-allowed" rows="3" placeholder="По одному значению на строку, например 0 и 1"></textarea></label><p class="muted">Пустой список разрешает любое непустое значение. Содержимое строк сравнивается точно.</p>
+<label class="mapping-field">Допустимые значения<textarea id="mapping-allowed" rows="3" placeholder="returned&#10;not_returned" aria-describedby="mapping-allowed-help"></textarea></label><p class="muted" id="mapping-allowed-help">Каждое значение — на отдельной строке (Enter). Не соединяйте их запятыми или словом «и». Пустой список разрешает любое непустое значение. Пробелы и регистр учитываются.</p><div id="mapping-values" class="mapping-values" aria-live="polite"></div>
 </details>
 <h3>4. Почему этому источнику можно доверять</h3>
 <label class="mapping-field">Обоснование организатора<textarea id="mapping-authority" rows="3" minlength="10" maxlength="1500" required placeholder="Например: реестр подтверждён куратором смен и является первичным источником участия."></textarea></label>

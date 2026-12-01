@@ -76,6 +76,43 @@ class MappingTests(unittest.TestCase):
                 self.assertEqual((self.folder/ref['file']).read_text().splitlines()[ref['line']-1],ref['quote'])
         self.assertIn('решение организатора',(self.folder/config.POLICY_FILE).read_text())
 
+    def test_runtime_requires_repair_then_reinspection_before_summary(self):
+        from review_agent import next_tool_choice
+        self.save();run=CaseRun('new_domain')
+        self.assertEqual(next_tool_choice(run,True),'auto')
+        result=self.inspect(run);run.trace.append({'tool':'inspect_table','result':result})
+        self.assertEqual(next_tool_choice(run,False),'auto')
+        self.assertEqual(next_tool_choice(run,True)['function']['name'],'repair_table')
+        f=next(f for f in result['findings'] if f['repairable'])
+        run.repair_table(f['finding_id'],f['rule'])
+        self.assertEqual(next_tool_choice(run,True)['function']['name'],'inspect_table')
+        for _ in range(5):
+            result=self.inspect(run);run.trace.append({'tool':'inspect_table','result':result})
+            fixes=[f for f in result['findings'] if f['repairable']]
+            if not fixes:break
+            run.repair_table(fixes[0]['finding_id'],fixes[0]['rule'])
+        self.assertEqual(next_tool_choice(run,True),'auto')
+
+    def test_nonempty_unconfirmed_value_is_reported_without_overwrite(self):
+        (self.folder/'results.csv').write_bytes(TARGET+b'099,A,1\n')
+        self.save();run=CaseRun('new_domain')
+        findings=self.inspect(run)['findings']
+        f=next(f for f in findings if f['reason']=='unconfirmed_existing_value')
+        self.assertEqual(f['before'],'1');self.assertFalse(f['repairable']);self.assertIsNone(f['rule'])
+        self.assertEqual(f['line'],12)
+        with self.assertRaises(ValueError):run.repair_table(f['finding_id'],'fill_from_register')
+        run.reconciliation_version=1
+        self.assertFalse(any(f['reason']=='unconfirmed_existing_value' for f in self.inspect(run)['findings']))
+
+    def test_preview_warns_about_unmatched_enum_without_reinterpreting_it(self):
+        data=self.payload(allowed_values=['0 и 1'])
+        result=config.preview(self.root,data)
+        self.assertEqual(result['configuration']['allowed_values'],['0 и 1'])
+        self.assertEqual(result['repairable_now'],1)  # Whitespace only; no invented permission.
+        self.assertTrue(result['warnings'])
+        self.assertEqual(config.preview(self.root,self.payload())['warnings'],[])
+        self.assertEqual(config.preview(self.root,self.payload(allowed_values=None))['warnings'],[])
+
     def test_default_disables_trim_and_supports_csv_row_ids(self):
         self.save(self.payload(trim_column=None,source_id=None))
         run=CaseRun('new_domain');result=self.inspect(run)

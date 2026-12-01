@@ -13,6 +13,7 @@ from model_config import DEFAULT_MODEL, set_env_model
 TARGET = Path.home() / "PycharmProjects/css4007-ai-agents-final"
 BASE = "ec2a8db"
 FILES = [
+    "frontend/run-progress.js", "tests/test_frontend_ui.py", "tests/frontend_ui.cjs",
     "src/action_plans.py", "tests/test_action_plans.py",
     "src/case_report.py", "tests/test_case_report.py",
     "src/archive_replay.py", "tests/test_archive_replay.py",
@@ -142,9 +143,11 @@ def main():
         changes = subprocess.run(['git', 'diff', '--cached', '--quiet', '--', *owned], cwd=TARGET)
         if changes.returncode == 1:
             message = SOURCE / '.private/commit-message.txt'
-            message.write_text('Add evidence-bound action plans to reviews and reports\n\n'
-                               'Add organizer-confirmed CSV mappings with unequal key names, a read-only preview and source-bound repair rules. '
-                               'Preserve originals, block ambiguous repairs and invalidate stale settings and exports. Integrate case upload, overview and approval workflows. Revalidate archived CSV repairs without model calls and preserve exact-version approvals across restarts. Export self-contained case reports with validated sources and explicit coverage limits.\n')
+            message.write_text('Fix responsive workspace, live progress and reconciliation completion\n\n'
+                               'Constrain the case picker, align material rows and display real execution stages. '
+                               'Disable required-field placeholders and warn about unmatched allowed values. '
+                               'Enforce the authorized repair/reinspect cycle before finalization and report unconfirmed existing values. '
+                               'Preserve replay of historical runs with versioned inspection rules.\n')
             subprocess.run(['git', 'commit', '--only', '--file', str(message), '--', *owned], cwd=TARGET, check=True)
         elif changes.returncode:
             raise SystemExit('Cannot inspect staged changes')

@@ -75,6 +75,11 @@ def table_plan(item, profile):
             needed=[source_where, f"Поле {profile['source_value']}; текущее значение: {literal(item.get('proposed'))}.",
                     'Допустимые значения: '+literal(allowed)+'.' if allowed is not None else 'Нужно непустое значение, а не одни пробелы.'],
             agent_action='После получения корректного источника агент сможет заново проверить возможность заполнения пустой ячейки. Значение не угадывается.')
+    elif reason == 'unconfirmed_existing_value':
+        plan.update(owner='Владельцы обоих источников',category='data',
+            next_action='Запросить основание существующего значения по полному ключу; отсутствие подтверждения не считать доказательством ошибки.',
+            needed=[source_where, f"В {target}: {profile['target_value']} = {literal(item.get('before'))}."],
+            agent_action='Агент сохранит непустое значение и повторит сверку после уточнения источника. Перезапись и удаление запрещены.')
     elif reason == 'missing_or_ambiguous_confirmation':
         present=bool(item.get('source'))
         plan.update(owner='Владелец подтверждающего источника',category='data',
