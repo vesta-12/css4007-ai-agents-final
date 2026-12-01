@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ОТК.ai · Проверка кейсов</title><link rel="icon" href="/mark.svg?v=otk" type="image/svg+xml"><link rel="stylesheet" href="/inbox.css"><script defer src="/inbox.js"></script></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ОТК.ai · Проверка кейсов</title><link rel="icon" href="/mark.svg?v=otk" type="image/svg+xml"><link rel="stylesheet" href="/inbox.css"><script defer src="/workspace.js"></script><script defer src="/inbox.js"></script></head>
 <body>
 <svg class="sprite" aria-hidden="true"><defs>
 <symbol id="inbox" viewBox="0 0 24 24"><path d="M3 14l3-9h12l3 9v5H3z M3 14h5l2 3h4l2-3h5"/></symbol>
@@ -18,6 +18,8 @@
 <div class="brand"><img class="mark" src="/mark.svg?v=otk" alt=""><strong>ОТК<span class="brand-suffix">.ai</span></strong></div>
 <div class="case-picker"><span id="case-label">Кейс</span><input id="case-select" type="hidden"><button id="case-picker-button" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="case-menu" aria-label="Выбрать кейс"><span id="case-selected-label">Выберите кейс</span><svg><use href="#arrow"/></svg></button><div id="case-menu" role="listbox" aria-labelledby="case-label" hidden></div></div>
 <div class="navtitle">Рабочее пространство</div>
+<button id="add-case" class="navitem add-case" type="button"><span aria-hidden="true">＋</span>Добавить кейс</button>
+<button id="overview" class="navitem" aria-pressed="false"><svg><use href="#grid"/></svg>Обзор кейса</button>
 <button id="checks" class="navitem" aria-pressed="true"><svg><use href="#inbox"/></svg>Проверки<span class="count" id="check-total">2</span></button>
 <button id="files" class="navitem" aria-pressed="false"><svg><use href="#papers"/></svg>Материалы<span class="count" id="total">—</span></button>
 <div class="profile"><span class="avatar">СС</span><div>София Сербина<small>Организатор</small></div></div>
@@ -31,4 +33,16 @@
 <footer id="actions"><div><div id="progress" role="status"></div><label id="repair-choice"><input type="checkbox" id="allow-repairs"> Создавать исправленные черновики</label></div><button id="run" class="primary" disabled><svg><use href="#play"/></svg><span>Проверить</span></button></footer>
 </main>
 <aside id="details" class="details"><header><h2 id="context-title">Основания</h2><button id="close-details" title="Скрыть детали" aria-label="Скрыть детали"><svg><use href="#close"/></svg></button></header><div id="details-body"></div></aside>
-</div></body></html>
+</div>
+<dialog id="import-dialog" aria-labelledby="import-title">
+<form id="import-form">
+<header class="dialog-head"><div><span class="eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</span><h2 id="import-title">Новый кейс</h2></div><button id="close-import" type="button" aria-label="Закрыть"><svg><use href="#close"/></svg></button></header>
+<p class="muted">Соберите условия, критерии и данные в одном месте.</p>
+<label class="field-label" for="import-name">Название кейса</label><input id="import-name" class="text-field" maxlength="100" placeholder="Например, расписание волонтёров" required>
+<label id="drop-zone" class="drop-zone" for="import-files" tabindex="0"><svg><use href="#papers"/></svg><strong>Выберите файлы или перетащите сюда</strong><span>MD, TXT, CSV, DOCX · до 500 КБ на файл</span></label>
+<input id="import-files" type="file" multiple accept=".md,.txt,.csv,.docx" class="visually-hidden">
+<div id="import-file-list"></div><p id="import-error" class="form-error" role="alert"></p>
+<p class="import-footnote">Файлы сохранятся локально. Анализ начнётся только после нажатия «Проверить»; выбранные материалы будут переданы модели. Оригиналы DOCX сохраняются отдельно от текстовых версий.</p>
+<footer class="dialog-actions"><button id="cancel-import" class="secondary" type="button">Отмена</button><button id="submit-import" class="primary" type="submit">Добавить кейс</button></footer>
+</form></dialog>
+</body></html>

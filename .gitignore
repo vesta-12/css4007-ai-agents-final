@@ -23,3 +23,7 @@ Thumbs.db
 /cases/femtech_buildathon/
 /.private/imports/femtech_buildathon/
 /.private/evaluation/femtech_buildathon/
+
+# Local user imports
+/.private/
+/cases/upload_*/

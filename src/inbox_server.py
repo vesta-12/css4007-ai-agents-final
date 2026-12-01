@@ -20,8 +20,10 @@ import bondscope
 import evidence
 from review_service import ReviewService
 from case_tools import CaseRun
+from case_ingest import import_case, case_metadata, MAX_TOTAL
+from case_profiles import reconciliation_profile
 
-ASSETS = {"/mark.svg": ("mark.svg", "image/svg+xml"), "/": ("index.html", "text/html"), "/inbox.css": ("inbox.css", "text/css"),
+ASSETS = {"/workspace.js": ("workspace.js", "text/javascript"), "/mark.svg": ("mark.svg", "image/svg+xml"), "/": ("index.html", "text/html"), "/inbox.css": ("inbox.css", "text/css"),
           "/inbox.js": ("inbox.js", "text/javascript")}
 REVIEW_LOCK = threading.Lock()
 CASE_NAMES = {"femtech_buildathon": "WWAI · FemTech Buildathon", "decentrathon_support": "Decentrathon · Support Copilot", "shift_planner_control": "ShiftPlanner · согласованный вариант", "shift_planner": "ShiftPlanner · условия и данные", "bondscope": "BondScope", "volunteer_shifts": "Волонтёрские смены",
@@ -109,12 +111,15 @@ class Inbox(BaseHTTPRequestHandler):
                         bondscope.list_materials(folder.name)
                     except ValueError:
                         continue
-                    cases.append({"id": folder.name, "name": CASE_NAMES.get(folder.name, folder.name)})
+                    cases.append({"id": folder.name, "name": case_metadata(bondscope.ROOT, folder.name).get('name', CASE_NAMES.get(folder.name, folder.name))})
                 return self.json(200, {"cases": cases})
             if url.path == "/api/case":
-                return self.json(200, {"id": case_id, "name": CASE_NAMES.get(case_id, case_id), "question": evidence.QUESTION,
+                return self.json(200, {"id": case_id, "name": case_metadata(bondscope.ROOT, case_id).get('name', CASE_NAMES.get(case_id, case_id)), "question": evidence.QUESTION,
                     "model": task_model('analysis'), "models": {"documents": task_model('analysis'), "tables": task_model('tables'), "verification": task_model('verification')},
+                    "capabilities": {"documents": True, "tables": reconciliation_profile(case_id) is not None or case_id == "attendance_demo"},
                     "materials": bondscope.list_materials(case_id)})
+            if url.path == '/api/overview':
+                return self.json(200, self.server.reviews.overview(case_id))
             if url.path == "/api/material":
                 name = params.get("name", [""])[0]
                 expected = params.get('sha256', [''])[0]
@@ -148,7 +153,7 @@ class Inbox(BaseHTTPRequestHandler):
         self.json(404, {"error": "Не найдено."})
 
     def do_POST(self):
-        if self.path not in ("/api/review", "/api/runs/start", "/api/draft/decision"):
+        if self.path not in ("/api/review", "/api/runs/start", "/api/draft/decision", '/api/cases/import'):
             return self.json(404, {"error": "Не найдено."})
         host = self.headers.get("Host")
         if (host not in self.allowed_hosts() or self.headers.get("Origin") != f"http://{host}"
@@ -157,11 +162,14 @@ class Inbox(BaseHTTPRequestHandler):
         if self.path != "/api/review":
             try:
                 length = int(self.headers.get("Content-Length", "0"))
-                if not 0 < length <= 4096 or self.headers.get("Content-Type") != "application/json":
+                limit = MAX_TOTAL * 4 // 3 + 200000 if self.path == '/api/cases/import' else 4096
+                if not 0 < length <= limit or self.headers.get("Content-Type") != "application/json":
                     raise ValueError("Expected a small JSON request")
                 body = json.loads(self.rfile.read(length))
                 if not isinstance(body, dict):
                     raise ValueError("Expected JSON object")
+                if self.path == '/api/cases/import':
+                    return self.json(201, import_case(bondscope.ROOT, body))
                 if self.path == "/api/runs/start":
                     if set(body) not in ({"case_id", "allow_repairs"}, {"case_id", "allow_repairs", "mode"}):
                         raise ValueError("Invalid run arguments")
@@ -180,8 +188,10 @@ class Inbox(BaseHTTPRequestHandler):
         if not REVIEW_LOCK.acquire(blocking=False):
             return self.json(409, {"error": "Проверка уже выполняется."})
         try:
+            snapshot = CaseRun(bondscope.CASE)
             with OpenAI(api_key=key, timeout=45, max_retries=1) as client:
                 report = evidence.review(client, get_model())
+            report["run_id"] = self.server.reviews.record_spread(snapshot, report, get_model())
         except (APIError, ValueError, OSError) as exc:
             return self.json(502, {"error": f"Не удалось получить проверенный отчёт ({type(exc).__name__})."})
         finally:
