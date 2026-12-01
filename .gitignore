@@ -27,3 +27,10 @@ Thumbs.db
 # Local user imports
 /.private/
 /cases/upload_*/
+
+# Local supplied regulation
+/.private/reconciliation/
+/.private/review_history/
+/.private/runs/
+/cases/upload_57d8c725b7cb48c28bee75c8/
+/.private/uploads/upload_57d8c725b7cb48c28bee75c8/

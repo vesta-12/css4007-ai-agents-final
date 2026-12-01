@@ -95,7 +95,7 @@ def import_case(root, payload):
         name = item['name']
         if (not isinstance(name, str) or len(name) > 140 or not name.strip() or name.startswith('.') or
                 any(c in name for c in '/\\\x00') or any(ord(c) < 32 for c in name) or
-                name != unicodedata.normalize('NFC', name) or name.casefold() == SCOPE_NAME.casefold()):
+                name != unicodedata.normalize('NFC', name) or name.casefold() in {SCOPE_NAME.casefold(), "_otk_reconciliation.md"}):
             raise ValueError('Недопустимое имя файла.')
         suffix = Path(name).suffix.lower()
         if suffix not in {'.md', '.txt', '.csv', '.docx'}:

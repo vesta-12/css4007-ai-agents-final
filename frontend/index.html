@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ОТК.ai · Проверка кейсов</title><link rel="icon" href="/mark.svg?v=otk" type="image/svg+xml"><link rel="stylesheet" href="/inbox.css"><script defer src="/workspace.js"></script><script defer src="/inbox.js"></script></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ОТК.ai · Проверка кейсов</title><link rel="icon" href="/mark.svg?v=otk" type="image/svg+xml"><link rel="stylesheet" href="/inbox.css"><script defer src="/mapping.js"></script><script defer src="/workspace.js"></script><script defer src="/inbox.js"></script></head>
 <body>
 <svg class="sprite" aria-hidden="true"><defs>
 <symbol id="inbox" viewBox="0 0 24 24"><path d="M3 14l3-9h12l3 9v5H3z M3 14h5l2 3h4l2-3h5"/></symbol>
@@ -44,5 +44,32 @@
 <div id="import-file-list"></div><p id="import-error" class="form-error" role="alert"></p>
 <p class="import-footnote">Файлы сохранятся локально. Анализ начнётся только после нажатия «Проверить»; выбранные материалы будут переданы модели. Оригиналы DOCX сохраняются отдельно от текстовых версий.</p>
 <footer class="dialog-actions"><button id="cancel-import" class="secondary" type="button">Отмена</button><button id="submit-import" class="primary" type="submit">Добавить кейс</button></footer>
+</form></dialog>
+<dialog id="mapping-dialog" aria-labelledby="mapping-title">
+<form id="mapping-form">
+<header class="dialog-head"><div><span class="eyebrow" id="mapping-case-name"></span><h2 id="mapping-title">Сопоставление таблиц</h2></div><button id="mapping-close" type="button" aria-label="Закрыть настройку"><svg><use href="#close"/></svg></button></header>
+<p class="muted" id="mapping-status"></p>
+<fieldset id="mapping-fields">
+<h3>1. Какие таблицы сопоставляем</h3>
+<div class="mapping-grid"><label>Таблица для проверки<select id="mapping-target" required></select></label><label>Подтверждающий источник<select id="mapping-source" required></select></label></div>
+<h3>2. Как найти одну и ту же запись</h3>
+<p class="muted">Полный ключ — поля, которые вместе определяют запись: например, участник и смена. Названия столбцов в таблицах могут различаться.</p>
+<div id="mapping-keys"></div><button class="back" type="button" id="mapping-add-key">＋ Добавить поле ключа</button>
+<h3>3. Какое значение проверяем</h3>
+<div class="mapping-grid"><label>Заполняемое поле<select id="mapping-target-value" required></select></label><label>Значение из источника<select id="mapping-source-value" required></select></label></div>
+<label class="mapping-field">Идентификатор подтверждающей записи<select id="mapping-source-id"></select></label>
+<details class="mapping-options"><summary>Ограничения и пробелы в ключах</summary>
+<label class="mapping-field">Удалять внешние пробелы в поле ключа<select id="mapping-trim"></select></label>
+<p class="muted">Только в целевой таблице, при единственном совпадении и без объединения разных записей. Ведущие нули и регистр сохраняются.</p>
+<label class="mapping-field">Допустимые значения<textarea id="mapping-allowed" rows="3" placeholder="По одному значению на строку, например 0 и 1"></textarea></label><p class="muted">Пустой список разрешает любое непустое значение. Содержимое строк сравнивается точно.</p>
+</details>
+<h3>4. Почему этому источнику можно доверять</h3>
+<label class="mapping-field">Обоснование организатора<textarea id="mapping-authority" rows="3" minlength="10" maxlength="1500" required placeholder="Например: реестр подтверждён куратором смен и является первичным источником участия."></textarea></label>
+<p class="muted">Правило сохранится отдельным документом организатора. Исходные материалы не перезаписываются. Исправления затронут только пустые значения и явно разрешённые пробелы в ключе.</p>
+</fieldset>
+<div id="mapping-preview" aria-live="polite"></div>
+<label id="mapping-confirm-wrap" class="mapping-confirm" hidden><input type="checkbox" id="mapping-confirm">Подтверждаю выбор источника, полный ключ и правила переноса.</label>
+<p id="mapping-error" class="form-error" role="alert"></p>
+<footer class="dialog-actions"><button id="mapping-cancel" class="secondary" type="button">Отмена</button><button id="mapping-check" class="secondary" type="submit">Предпросмотр</button><button id="mapping-save" class="primary" type="button" hidden>Сохранить правила</button></footer>
 </form></dialog>
 </body></html>

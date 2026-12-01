@@ -1,6 +1,6 @@
 """Combine independent review results without inventing findings or readiness."""
 def build_overview(case_id, records, capabilities):
-    modes = ['documents'] + (['tables'] if capabilities['tables'] else []) + (['spread'] if capabilities.get('spread') else [])
+    modes = ['documents'] + (['tables'] if capabilities['tables'] or any(r['mode'] == 'tables' for r in records) else []) + (['spread'] if capabilities.get('spread') else [])
     latest = {}
     for record in sorted(records, key=lambda r: r.get('created_at', 0)):
         latest[record['mode']] = record

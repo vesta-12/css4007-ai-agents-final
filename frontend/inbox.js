@@ -1,7 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const state = {check:"documents", job:null, info:null, mode:"overview", cases:[], overview:null, file:null, target:null, report:null, busy:false, detail:innerWidth > 1150};
-const labels = {"_otk_import_scope.md":"Состав загруженного кейса","brief.md":"Задание участникам","brief_kk.md":"Задание · қазақша","brief_en.md":"Задание · English","rubric.md":"Критерии жюри","README.md":"Описание данных","taxonomy.md":"Категории и приоритеты","dataset_profile.md":"Сводка по данным","import_scope.md":"Состав и область импорта","daily_summary.csv":"Дневная сводка","data_dictionary.md":"Словарь полей","trade_register.csv":"Реестр сделок","assignments.csv":"Назначения волонтёров","checkins.csv":"Подтверждения участия"};
+const labels = {"_otk_reconciliation.md":"Правила сопоставления · организатор","_otk_import_scope.md":"Состав загруженного кейса","brief.md":"Задание участникам","brief_kk.md":"Задание · қазақша","brief_en.md":"Задание · English","rubric.md":"Критерии жюри","README.md":"Описание данных","taxonomy.md":"Категории и приоритеты","dataset_profile.md":"Сводка по данным","import_scope.md":"Состав и область импорта","daily_summary.csv":"Дневная сводка","data_dictionary.md":"Словарь полей","trade_register.csv":"Реестр сделок","assignments.csv":"Назначения волонтёров","checkins.csv":"Подтверждения участия"};
 const statusNames = {confirmed:"Проблема подтверждена",no_issue:"Расхождений нет",incomplete:"Нужны материалы"};
 const esc = x => String(x ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[ch]);
 const icon = (name,cls="") => '<svg aria-hidden="true" class="'+cls+'"><use href="#'+name+'"/></svg>';
@@ -192,12 +192,12 @@ async function run() {
 setDetails(state.detail);
 $("details-toggle").onclick=()=>setDetails(!state.detail);
 $("close-details").onclick=()=>setDetails(false);
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("import-dialog").open)setDetails(false);});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("import-dialog").open&&!$("mapping-dialog").open)setDetails(false);});
 $("run").onclick=run;
 async function start(){
   try{
     state.cases=(await api("/api/cases")).cases;
-    setupCaseMenu(state.cases);setupImportUI();
+    setupCaseMenu(state.cases);setupImportUI();setupMappingUI();
     $("case-select").onchange=()=>{if(!state.busy)loadWorkspaceCase($("case-select").value).catch(e=>$("progress").textContent=e.message);};
     $("searchbox").oninput=list;
     $("overview").onclick=()=>switchMode("overview");
@@ -287,7 +287,7 @@ function workflowThread(){
         html+='<article class="issue"><h3>Исправленный файл · '+esc(d.file)+'</h3><p class="muted">Версия '+d.revision+' · '+esc(d.sha256.slice(0,12))+'…</p><p>Скачивается копия с подтверждёнными правками. Нерешённые замечания остаются; исходники сохранены.</p>';
         if(o.export_eligible){
           html+='<div class="draft-actions"><button class="secondary" data-decision="approved" data-draft="'+esc(d.draft_id)+'">Принять версию</button><button class="secondary" data-decision="rejected" data-draft="'+esc(d.draft_id)+'">Отклонить</button>';
-          if(decision==='approved')html+='<button class="primary" data-download="'+esc(d.draft_id)+'">Скачать CSV</button>';
+          if(decision==='approved')html+='<a class="primary" data-download="'+esc(d.draft_id)+'" href="'+esc('/api/draft/download?'+new URLSearchParams({run:job.run_id,draft:d.draft_id,sha256:d.sha256}))+'" download="'+esc(d.file.replace(/\.csv$/i,'-reviewed.csv'))+'">Скачать CSV</a>';
           html+='</div><p class="muted">'+(decision==='approved'?'Эта версия принята.':decision==='rejected'?'Эта версия отклонена.':'Ожидает вашего решения.')+'</p>';
         }else html+='<p class="muted">Скачивание недоступно: требуется завершённая проверка актуальной версии.</p>';
         html+='</article>';
@@ -302,7 +302,7 @@ function workflowThread(){
   $("thread").innerHTML=html;
   bindSources($("thread"));
   $("thread").querySelectorAll('[data-decision]').forEach(b=>b.onclick=()=>decideDraft(b.dataset.draft,b.dataset.decision));
-  $("thread").querySelectorAll('[data-download]').forEach(b=>b.onclick=()=>downloadDraft(b.dataset.download));
+  $("thread").querySelectorAll('[data-download]').forEach(b=>b.onclick=event=>{event.preventDefault();downloadDraft(b.dataset.download);});
 }
 async function postJSON(path,body){return api(path,{method:'POST',headers:{'Content-Type':'application/json','X-BondScope-Action':'review'},body:JSON.stringify(body)});}
 async function runWorkflow(){
@@ -348,11 +348,11 @@ async function downloadDraft(id){
   const d=state.job.result.outcome.drafts.find(d=>d.draft_id===id);
   try{
     const url='/api/draft/download?'+new URLSearchParams({run:state.job.run_id,draft:id,sha256:d.sha256});
-    const response=await fetch(url);
-    if(!response.ok){const body=await response.json();throw Error(body.error);}
-    const objectURL=URL.createObjectURL(await response.blob());
-    const a=document.createElement('a');a.href=objectURL;a.download=d.file.replace(/\.csv$/,'-reviewed.csv');a.click();
-    setTimeout(()=>URL.revokeObjectURL(objectURL),1000);
+    const current=await api('/api/run?id='+encodeURIComponent(state.job.run_id));
+    if(!current.result?.outcome.export_eligible || current.decisions[id]?.decision!=='approved'
+      || current.decisions[id]?.sha256!==d.sha256)throw Error('Эта версия недоступна для скачивания. Обновите результат проверки.');
+    const a=document.createElement('a');a.href=url;a.download=d.file.replace(/\.csv$/i,'-reviewed.csv');
+    document.body.appendChild(a);a.click();a.remove();
   }catch(err){$("progress").textContent=err.message;}
 }
 
@@ -415,4 +415,4 @@ function documentThread(){
   $("thread").innerHTML=html;bindSources($("thread"));
 }
 
-function runNotice(job){return (job.sources_current===false?'<div class="note">Материалы изменились после этого запуска. Выводы относятся к прежним файлам; повторите проверку.</div>':'')+(job.archived?'<p class="muted">Сохранённый результат. Для скачивания исправленных файлов после перезапуска сервера нужна новая проверка.</p>':'')+(job.state!=='running'&&job.history_saved===false?'<p class="note">Не удалось сохранить историю на диск. Этот результат доступен только до перезапуска сервера.</p>':'');}
+function runNotice(job){return (job.sources_current===false?'<div class="note">Материалы или правила изменились после этого запуска. Выводы относятся к прежним файлам; повторите проверку.</div>':'')+(job.archived?'<p class="muted">Сохранённый результат. '+(job.revalidated?'Исправления повторно проверены программой без обращения к модели. Скачивание доступно для принятой версии.':'Скачивание исправлений доступно только после проверки их целостности и актуальности.')+'</p>':'')+(job.state!=='running'&&job.history_saved===false?'<p class="note">Не удалось сохранить историю на диск. Этот результат доступен только до перезапуска сервера.</p>':'');}

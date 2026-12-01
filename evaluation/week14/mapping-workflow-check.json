@@ -1,0 +1,21 @@
+{
+  "scope": "CSV mapping via UI, independent synthetic case with unequal key names",
+  "case_id": "upload_57d8c725b7cb48c28bee75c8",
+  "run_id": "58cb4c6d14c24f8b8b3a9a4f606213bd",
+  "model": "gpt-5.6-luna",
+  "changed_cells": 3,
+  "unresolved_findings": 8,
+  "tool_calls": 11,
+  "stop_reason": "model_finished",
+  "checks": {
+    "ui_configuration_saved": true,
+    "preview_without_model": true,
+    "live_luna_run": true,
+    "approval_via_ui": true,
+    "originals_unchanged": true,
+    "draft_sha256_verified": true,
+    "independent_replay_matches_draft": true
+  },
+  "browser_download": "Automation interrupted while awaiting download; file completion not verified in browser",
+  "draft_sha256": "18551cbf84b1eed8937cf3db63a08641c508c13b370edf8eab0209b8ef5e2b2e"
+}

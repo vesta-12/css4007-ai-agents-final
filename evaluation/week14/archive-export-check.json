@@ -1,0 +1,20 @@
+{
+  "case_id": "upload_57d8c725b7cb48c28bee75c8",
+  "run_id": "58cb4c6d14c24f8b8b3a9a4f606213bd",
+  "revalidated_after_restart": true,
+  "model_calls": 0,
+  "changed_cells": 3,
+  "unresolved_count": 8,
+  "csv_sha256": "18551cbf84b1eed8937cf3db63a08641c508c13b370edf8eab0209b8ef5e2b2e",
+  "checks": {
+    "runtime_replay": true,
+    "exact_approved_bytes": true,
+    "http_export": true,
+    "browser_download": true,
+    "source_profile_and_trace_tampering_rejected": true
+  },
+  "test_suite": {
+    "passed": 129,
+    "failed": 0
+  }
+}

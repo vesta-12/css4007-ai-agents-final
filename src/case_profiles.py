@@ -38,7 +38,11 @@ PROFILES = {
 
 
 def reconciliation_profile(case_id):
-    return copy.deepcopy(PROFILES.get(case_id))
+    if case_id in PROFILES:
+        return copy.deepcopy(PROFILES[case_id])
+    import bondscope
+    from reconciliation_config import load_profile
+    return load_profile(bondscope.ROOT, case_id)
 
 # More difficult development fixture; the same rules and engine must apply.
 PROFILES["volunteer_complex"] = copy.deepcopy(PROFILES["volunteer_shifts"])

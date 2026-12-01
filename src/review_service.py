@@ -1,5 +1,6 @@
 """Local asynchronous reviews and human approval of exact verified CSV drafts."""
 import copy
+import csv
 import threading
 import json
 import re
@@ -7,10 +8,10 @@ import time
 from pathlib import Path
 
 import bondscope
-from case_tools import CaseRun, fingerprint, read_table
+from case_tools import CaseRun, fingerprint, table_bytes
 from review_agent import DEFAULT_GOAL, run_agent
 from document_review import review_documents
-from case_profiles import reconciliation_profile
+from case_profiles import reconciliation_profile, PROFILES
 from case_overview import build_overview
 
 
@@ -34,11 +35,12 @@ class ReviewService:
     def public_job(self, run_id, job):
         return {'run_id': run_id, 'case_id': job['run'].case_id, 'created_at': job.get('created_at', 0),
                 'source_hashes': {name: fingerprint(raw) for name, raw in job['run'].raw.items()},
+                'profile_hash': fingerprint(json.dumps(job['run'].profile, sort_keys=True, ensure_ascii=False).encode()),
                 **{k: job[k] for k in ('state', 'mode', 'stage', 'events', 'result', 'decisions', 'error')},
                 'history_saved': job.get('history_saved', False)}
 
-    def persist(self, run_id):
-        job = self.jobs[run_id]
+    def persist(self, run_id, job=None):
+        job = job if job is not None else self.jobs[run_id]
         try:
             path = self.archive_path(run_id)
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -54,7 +56,7 @@ class ReviewService:
         except (OSError, ValueError):
             job['history_saved'] = False
 
-    def archived(self, run_id):
+    def archived(self, run_id, mask_export=True):
         path = self.archive_path(run_id)
         if not path.is_file() or path.stat().st_size > 8_000_000:
             raise ValueError('Unknown review')
@@ -72,11 +74,17 @@ class ReviewService:
                  (not isinstance(record['result'], dict) or not isinstance(record['result'].get('outcome'), dict)))):
             raise ValueError('Invalid archived result')
         record['archived'] = True
-        # Archived snapshots remain readable; exporting a draft requires a live,
-        # reconstructed run and current validation, which this view does not grant.
-        if record.get('result'):
+        # Merely reading history does not grant export rights.
+        if mask_export and record.get('result'):
             record['result']['outcome']['export_eligible'] = False
         return record
+
+    def restored_job(self, run_id):
+        from archive_replay import restore
+        try:
+            return restore(self.archived(run_id, mask_export=False))
+        except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError, csv.Error) as exc:
+            raise ValueError('Saved draft could not be revalidated') from exc
 
     def overview(self, case_id):
         snapshot = CaseRun(case_id)
@@ -92,11 +100,15 @@ class ReviewService:
                         if record['case_id'] == case_id: records[path.stem] = record
                     except (OSError, ValueError, KeyError, TypeError):
                         continue
+            profile_hash = fingerprint(json.dumps(snapshot.profile, sort_keys=True, ensure_ascii=False).encode())
             for record in records.values():
                 record['sources_current'] = record.get('source_hashes') == hashes
+                if record['mode'] == 'tables':
+                    record['sources_current'] &= (record.get('profile_hash') == profile_hash and (snapshot.profile is not None or case_id == 'attendance_demo'))
             caps = {'documents': True, 'tables': reconciliation_profile(case_id) is not None or case_id == 'attendance_demo',
                     'spread': case_id == 'bondscope',
-                    'has_csv': any(n.lower().endswith('.csv') for n in snapshot.raw)}
+                    'has_csv': any(n.lower().endswith('.csv') for n in snapshot.raw),
+                    'can_configure': case_id not in PROFILES and case_id != 'attendance_demo' and sum(n.lower().endswith('.csv') for n in snapshot.raw) >= 2}
             return build_overview(case_id, list(records.values()), caps)
 
     def record_spread(self, run, report, model):
@@ -110,6 +122,13 @@ class ReviewService:
             self.persist(run.run_id)
         return run.run_id
 
+    def configure(self, body):
+        from reconciliation_config import save
+        with self.lock:
+            if any(job['state'] == 'running' for job in self.jobs.values()):
+                raise ValueError('Дождитесь завершения текущей проверки перед изменением правил.')
+            return save(bondscope.ROOT, body)
+
     def start(self, case_id, allow_repairs=False, mode="tables"):
         if mode not in ("tables", "documents") or (mode == "documents" and allow_repairs):
             raise ValueError("Invalid review mode or permission")
@@ -121,6 +140,8 @@ class ReviewService:
             if len(self.jobs) >= 20:
                 raise ValueError("Session capacity reached; restart server after saving results")
             run = CaseRun(case_id)
+            if mode == "tables" and not run.profile and case_id != "attendance_demo":
+                raise ValueError("Сначала настройте сопоставление таблиц; сохранённые правила могли устареть.")
             self.jobs[run.run_id] = {"run": run, "mode": mode, "state": "running", "stage": "queued",
                                      "events": [], "result": None, "decisions": {}, "error": None, "created_at": time.time()}
             worker = threading.Thread(target=self.execute, args=(run, allow_repairs, mode), daemon=True)
@@ -156,6 +177,16 @@ class ReviewService:
                 result = copy.deepcopy(self.public_job(run_id, job))
             current = CaseRun(result['case_id'])
             result['sources_current'] = result.get('source_hashes') == {n:fingerprint(raw) for n,raw in current.raw.items()}
+            if result['mode'] == 'tables':
+                profile_hash = fingerprint(json.dumps(current.profile, sort_keys=True, ensure_ascii=False).encode())
+                result['sources_current'] &= (result.get('profile_hash') == profile_hash and (current.profile is not None or current.case_id == 'attendance_demo'))
+            if not job and result['mode'] == 'tables' and result['sources_current']:
+                try:
+                    restored = self.restored_job(run_id)
+                    result = copy.deepcopy(self.public_job(run_id, restored))
+                    result.update(archived=True, sources_current=True, revalidated=True)
+                except ValueError:
+                    result['revalidated'] = False
             if not result['sources_current'] and result.get('result'):
                 result['result']['outcome']['export_eligible'] = False
             return result
@@ -172,7 +203,7 @@ class ReviewService:
         if path.parent != expected_dir or path.resolve() != path:
             raise ValueError("Invalid draft path")
         raw = path.read_bytes()
-        if fingerprint(raw) != sha256 or read_table(raw)["rows"] != job["run"].table(draft["file"])["rows"]:
+        if fingerprint(raw) != sha256 or raw != table_bytes(job["run"].table(draft["file"])):
             raise ValueError("Draft content changed; review again")
         return draft, raw
 
@@ -180,19 +211,15 @@ class ReviewService:
         if decision not in ("approved", "rejected"):
             raise ValueError("Invalid decision")
         with self.lock:
-            job = self.jobs.get(run_id)
-            if not job:
-                raise ValueError("Unknown review")
+            job = self.jobs.get(run_id) or self.restored_job(run_id)
             self.verified_bytes(job, draft_id, sha256)
             job["decisions"][draft_id] = {"decision": decision, "sha256": sha256}
-            self.persist(run_id)
+            self.persist(run_id, job)
             return copy.deepcopy(job["decisions"][draft_id])
 
     def export(self, run_id, draft_id, sha256):
         with self.lock:
-            job = self.jobs.get(run_id)
-            if not job:
-                raise ValueError("Unknown review")
+            job = self.jobs.get(run_id) or self.restored_job(run_id)
             if job["decisions"].get(draft_id) != {"decision": "approved", "sha256": sha256}:
                 raise ValueError("Approve this exact draft before downloading")
             draft, raw = self.verified_bytes(job, draft_id, sha256)

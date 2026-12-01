@@ -78,6 +78,8 @@ class CaseRun:
 
     def check_sources(self):
         current = bondscope.list_materials(self.case_id)
+        if self.profile != reconciliation_profile(self.case_id):
+            raise ValueError("Reconciliation rules changed; start a new run")
         if current != self.materials:
             raise ValueError("Source inventory changed; start a new run")
         for name, raw in self.raw.items():
@@ -86,10 +88,10 @@ class CaseRun:
 
     def list_materials(self):
         self.check_sources()
+        mapping = ({k: self.profile[k] for k in ("target", "source", "key", "trim_column", "target_value", "source_value", "policy_file")} if self.profile else None)
+        if mapping is not None: mapping["source_key"] = self.profile.get("source_key", self.profile["key"])
         return {"case_id": self.case_id, "materials": self.materials,
-                "reconciliation": ({k: self.profile[k] for k in
-                    ("target", "source", "key", "trim_column", "target_value", "source_value", "policy_file")}
-                    if self.profile else None),
+                "reconciliation": mapping,
                 "repair_scope": "configured_reconciliation" if self.profile else "inspection_only"}
 
     def find_evidence(self, file_id, query):
@@ -97,7 +99,7 @@ class CaseRun:
         return evidence.find_evidence(self.case_id, file_id, query)
 
     def table(self, name):
-        if name not in self.raw or not name.endswith(".csv"):
+        if name not in self.raw or not name.lower().endswith(".csv"):
             raise ValueError("Expected an available case CSV ID")
         if name in self.drafts:
             return copy.deepcopy(self.drafts[name])
@@ -122,11 +124,15 @@ class CaseRun:
     def inspect_table(self, table_ids, key):
         self.check_sources()
         tables = {name: self.table(name) for name in table_ids}
+        mapped = bool(self.profile and key == self.profile["key"] and set(tables) == {self.profile["target"], self.profile["source"]})
+        def table_key(name):
+            return self.profile.get("source_key", key) if mapped and name == self.profile["source"] else key
         profiles = []
         for name, table in tables.items():
-            if key and not set(key).issubset(table["header"]):
+            active_key = table_key(name)
+            if active_key and not set(active_key).issubset(table["header"]):
                 raise ValueError("Join key is missing from a table")
-            groups = index_rows(table, key) if key else {}
+            groups = index_rows(table, active_key) if active_key else {}
             profiles.append({
                 "file": name, "version": self.revision if name in self.drafts else "original",
                 "columns": table["header"], "rows": len(table["rows"]),
@@ -136,7 +142,7 @@ class CaseRun:
             })
         coverage = None
         if len(tables) == 2 and key:
-            left, right = (index_rows(t, key) for t in tables.values())
+            left, right = (index_rows(t, table_key(n)) for n, t in tables.items())
             coverage = {
                 "left_unmatched": [list(k) for k in left if k not in right][:MAX_FINDINGS],
                 "left_unmatched_count": sum(k not in right for k in left),
@@ -159,15 +165,17 @@ class CaseRun:
                 "reconciliation_checked": reconciliation_checked,
                 "repair_scope": "configured_reconciliation" if self.profile else "inspection_only"}
 
-    def reconciliation_findings(self, tables):
+    def reconciliation_findings(self, tables, policy_refs=None):
         p = self.profile
         summary, register = tables[p["target"]], tables[p["source"]]
         key, trim = p["key"], p["trim_column"]
+        source_key = p.get("source_key", key)
+        refs_for = (lambda rule: policy_refs.get(rule, [])) if policy_refs is not None else self.policy_evidence
         target_value, source_value = p["target_value"], p["source_value"]
         if not (set(key) | {target_value}).issubset(summary["header"]) or not (
-                set(key) | {source_value, p["source_id"]}).issubset(register["header"]):
+                set(source_key) | {source_value} | ({p["source_id"]} if p["source_id"] is not None else set())).issubset(register["header"]):
             raise ValueError("Required reconciliation columns are missing")
-        source_index = index_rows(register, key)
+        source_index = index_rows(register, source_key)
         normalized_keys = Counter(tuple(r[k].strip() if k == trim else r[k] for k in key)
                                   for r in summary["rows"])
         target_index = index_rows(summary, key)
@@ -178,9 +186,9 @@ class CaseRun:
             base = {"file": p["target"], "row": index, "line": summary["lines"][index],
                     "key": dict(zip(key, key_value))}
             matches = source_index.get(key_value, [])
-            if row[trim] != row[trim].strip():
-                refs = self.policy_evidence("trim_key")
-                allowed = (bool(refs) and all(clean_key) and normalized_keys[clean_key] == 1
+            if trim and row[trim] != row[trim].strip():
+                refs = refs_for("trim_key")
+                allowed = (bool(refs) and all(v.strip() for v in clean_key) and normalized_keys[clean_key] == 1
                            and len(source_index.get(clean_key, [])) == 1)
                 findings.append(dict(base, column=trim, before=row[trim], after=row[trim].strip(),
                                      rule="trim_key", repairable=bool(allowed), evidence=refs,
@@ -193,31 +201,31 @@ class CaseRun:
                 continue
             value = register["rows"][matches[0]][source_value] if len(matches) == 1 else ""
             if row[target_value] == "":
-                refs = self.policy_evidence("fill_from_register")
-                valid_value = bool(value) and (p["allowed_values"] is None or value in p["allowed_values"])
-                allowed = valid_value and bool(refs) and len(target_index[key_value]) == 1 and all(key_value)
+                refs = refs_for("fill_from_register")
+                valid_value = bool(value.strip()) and (p["allowed_values"] is None or value in p["allowed_values"])
+                allowed = valid_value and bool(refs) and len(target_index[key_value]) == 1 and all(v.strip() for v in key_value)
                 finding = dict(base, column=target_value, before="", after=value or None,
                                rule="fill_from_register", repairable=bool(allowed), evidence=refs,
                                reason=("authoritative_match" if allowed else
-                                       "incomplete_target_key" if not all(key_value) else
-                                       "blocked_by_key_normalization" if row[trim] != row[trim].strip() else
+                                       "incomplete_target_key" if not all(v.strip() for v in key_value) else
+                                       "blocked_by_key_normalization" if trim and row[trim] != row[trim].strip() else
                                        "duplicate_target_key" if len(target_index[key_value]) > 1 else
                                        "missing_authority" if not refs else
                                        "invalid_source_value" if value and not valid_value else
                                        "missing_or_ambiguous_confirmation"))
                 if matches:
                     finding["source"] = {"file": p["source"], "line": register["lines"][matches[0]],
-                                         "column": source_value, p["source_id"]: register["rows"][matches[0]][p["source_id"]]}
+                                         "column": source_value, "record_id": register["rows"][matches[0]][p["source_id"]] if p["source_id"] is not None else register["lines"][matches[0]], "record_id_column": p["source_id"]}
                 findings.append(finding)
             elif matches and row[target_value] != value:
                 findings.append(dict(base, column=target_value, before=row[target_value], after=None,
                                      source_value=value, rule=None, repairable=False, reason=p["conflict_reason"],
-                                     evidence=self.policy_evidence("fill_from_register"),
+                                     evidence=refs_for("fill_from_register"),
                                      source={"file": p["source"], "line": register["lines"][matches[0]],
-                                             "column": source_value, p["source_id"]: register["rows"][matches[0]][p["source_id"]]}))
+                                             "column": source_value, "record_id": register["rows"][matches[0]][p["source_id"]] if p["source_id"] is not None else register["lines"][matches[0]], "record_id_column": p["source_id"]}))
         return findings
 
-    def repair_table(self, finding_id, rule):
+    def repair_table(self, finding_id, rule, *, persist=True):
         self.check_sources()
         if finding_id in self.repairs:
             previous = self.repairs[finding_id]
@@ -250,7 +258,7 @@ class CaseRun:
         raw = table_bytes(draft)
         reread = read_table(raw)
         source = self.table(p["source"])
-        match = index_rows(source, p["key"]).get(
+        match = index_rows(source, p.get("source_key", p["key"])).get(
             tuple(draft["rows"][row][k] for k in p["key"]), [])
         verified = diff == expected and not collisions and len(match) == 1 and reread["rows"] == draft["rows"]
         if rule == "fill_from_register":
@@ -259,22 +267,24 @@ class CaseRun:
             raise ValueError("Post-repair verification failed")
         self.check_sources()
         folder = bondscope.ROOT / ".private" / "runs" / self.run_id
-        # Every parent must be a real directory below the project root.
-        for parent in (folder.parent.parent, folder.parent, folder):
-            parent.mkdir(exist_ok=True)
-            if parent.resolve() != parent:
-                raise ValueError("Draft directory must not be a symlink")
         draft_id = f"draft-{self.revision + 1}"
         destination = folder / (draft_id + ".csv")
-        with tempfile.NamedTemporaryFile(dir=folder, delete=False) as handle:
-            temporary = Path(handle.name)
-            handle.write(raw)
-        try:
-            if read_table(temporary.read_bytes())["rows"] != draft["rows"]:
-                raise ValueError("Written draft verification failed")
-            os.replace(temporary, destination)
-        finally:
-            temporary.unlink(missing_ok=True)
+        # Archive replay uses the same validators, but never rewrites saved drafts.
+        # This internal flag is deliberately absent from the agent tool schema.
+        if persist:
+            for parent in (folder.parent.parent, folder.parent, folder):
+                parent.mkdir(exist_ok=True)
+                if parent.resolve() != parent:
+                    raise ValueError("Draft directory must not be a symlink")
+            with tempfile.NamedTemporaryFile(dir=folder, delete=False) as handle:
+                temporary = Path(handle.name)
+                handle.write(raw)
+            try:
+                if read_table(temporary.read_bytes())["rows"] != draft["rows"]:
+                    raise ValueError("Written draft verification failed")
+                os.replace(temporary, destination)
+            finally:
+                temporary.unlink(missing_ok=True)
         self.revision += 1
         self.drafts[finding["file"]] = reread
         result = {"status": "verified_draft", "draft_id": draft_id, "rule": rule,

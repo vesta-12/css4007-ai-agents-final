@@ -13,6 +13,8 @@ from model_config import DEFAULT_MODEL, set_env_model
 TARGET = Path.home() / "PycharmProjects/css4007-ai-agents-final"
 BASE = "ec2a8db"
 FILES = [
+    "src/archive_replay.py", "tests/test_archive_replay.py",
+    "src/reconciliation_config.py", "frontend/mapping.js", "tests/test_reconciliation_config.py",
     "src/case_ingest.py", "src/case_overview.py", "frontend/workspace.js", "tests/test_workspace.py", "scripts/sync_week14.py",
     "scripts/check_quality_control.py",
     "src/evidence_audit.py", "src/document_quality.py", "src/report_snapshot.py", "tests/test_evidence_audit.py",
@@ -38,9 +40,18 @@ def main():
     parser.add_argument("--set-model", action="store_true", help="Set LLM_MODEL to Luna, preserving credentials")
     parser.add_argument("--include-femtech", action="store_true", help="Transfer the supplied regulation locally, excluded from Git")
     parser.add_argument("--commit", action="store_true", help="Commit only verified project files after tests; never push")
+    parser.add_argument("--include-workspace", action="store_true", help="Transfer local uploaded cases, organizer settings and review history outside Git")
     args = parser.parse_args()
     files = list(FILES)
     private_paths = ["cases/femtech_buildathon", ".private/imports/femtech_buildathon", ".private/evaluation/femtech_buildathon"]
+    if args.include_workspace:
+        workspace_paths = ['.private/reconciliation', '.private/review_history', '.private/runs']
+        for folder in sorted((SOURCE/'cases').glob('upload_*')):
+            if folder.is_dir():
+                workspace_paths.extend([str(folder.relative_to(SOURCE)), '.private/uploads/'+folder.name])
+        private_paths.extend(workspace_paths)
+        for relative in workspace_paths:
+            files.extend(str(p.relative_to(SOURCE)) for p in (SOURCE/relative).rglob('*') if p.is_file() and not p.name.startswith('.'))
     if args.include_femtech:
         tracked = subprocess.run(["git", "ls-files", "--", *private_paths], cwd=TARGET, capture_output=True, text=True, check=True)
         if tracked.stdout.strip():
@@ -93,6 +104,7 @@ def main():
     subprocess.run(['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_*.py', '-q'], cwd=SOURCE, check=True)
     subprocess.run(['node', '--check', 'frontend/inbox.js'], cwd=SOURCE, check=True)
     subprocess.run(['node', '--check', 'frontend/workspace.js'], cwd=SOURCE, check=True)
+    subprocess.run(['node', '--check', 'frontend/mapping.js'], cwd=SOURCE, check=True)
     ignore = TARGET / '.gitignore'
     if ignore.is_symlink(): raise SystemExit('Refusing symbolic-link ignore file')
     old = ignore.read_text() if ignore.exists() else ''
@@ -116,6 +128,7 @@ def main():
     subprocess.run(["python3", "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py", "-v"], cwd=TARGET, check=True)
     subprocess.run(["node", "--check", "frontend/inbox.js"], cwd=TARGET, check=True)
     subprocess.run(["node", "--check", "frontend/workspace.js"], cwd=TARGET, check=True)
+    subprocess.run(["node", "--check", "frontend/mapping.js"], cwd=TARGET, check=True)
     prior.update({name: hashlib.sha256((SOURCE / name).read_bytes()).hexdigest() for name in files})
     prior_path.parent.mkdir(parents=True, exist_ok=True)
     prior_path.write_text(json.dumps(prior, indent=2))
@@ -127,9 +140,9 @@ def main():
         changes = subprocess.run(['git', 'diff', '--cached', '--quiet', '--', *owned], cwd=TARGET)
         if changes.returncode == 1:
             message = SOURCE / '.private/commit-message.txt'
-            message.write_text('Add local case upload and unified review overview\n\n'
-                               'Add atomic private case imports, source-versioned review history and a unified overview with actionable findings. '
-                               'Preserve originals and distinguish archived or stale results; verify import and overview flows without paid model calls.\n')
+            message.write_text('Complete case workspace and verified CSV exports\n\n'
+                               'Add organizer-confirmed CSV mappings with unequal key names, a read-only preview and source-bound repair rules. '
+                               'Preserve originals, block ambiguous repairs and invalidate stale settings and exports. Integrate case upload, overview and approval workflows. Revalidate archived CSV repairs without model calls and preserve exact-version approvals across restarts.\n')
             subprocess.run(['git', 'commit', '--only', '--file', str(message), '--', *owned], cwd=TARGET, check=True)
         elif changes.returncode:
             raise SystemExit('Cannot inspect staged changes')

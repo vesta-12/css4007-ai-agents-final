@@ -9,7 +9,7 @@ import subprocess
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlsplit, quote
 
 from dotenv import load_dotenv
 from openai import OpenAI, APIError
@@ -22,8 +22,9 @@ from review_service import ReviewService
 from case_tools import CaseRun
 from case_ingest import import_case, case_metadata, MAX_TOTAL
 from case_profiles import reconciliation_profile
+from reconciliation_config import settings as reconciliation_settings, preview as reconciliation_preview
 
-ASSETS = {"/workspace.js": ("workspace.js", "text/javascript"), "/mark.svg": ("mark.svg", "image/svg+xml"), "/": ("index.html", "text/html"), "/inbox.css": ("inbox.css", "text/css"),
+ASSETS = {"/mapping.js": ("mapping.js", "text/javascript"), "/workspace.js": ("workspace.js", "text/javascript"), "/mark.svg": ("mark.svg", "image/svg+xml"), "/": ("index.html", "text/html"), "/inbox.css": ("inbox.css", "text/css"),
           "/inbox.js": ("inbox.js", "text/javascript")}
 REVIEW_LOCK = threading.Lock()
 CASE_NAMES = {"femtech_buildathon": "WWAI · FemTech Buildathon", "decentrathon_support": "Decentrathon · Support Copilot", "shift_planner_control": "ShiftPlanner · согласованный вариант", "shift_planner": "ShiftPlanner · условия и данные", "bondscope": "BondScope", "volunteer_shifts": "Волонтёрские смены",
@@ -113,6 +114,8 @@ class Inbox(BaseHTTPRequestHandler):
                         continue
                     cases.append({"id": folder.name, "name": case_metadata(bondscope.ROOT, folder.name).get('name', CASE_NAMES.get(folder.name, folder.name))})
                 return self.json(200, {"cases": cases})
+            if url.path == "/api/reconciliation":
+                return self.json(200, reconciliation_settings(bondscope.ROOT, case_id))
             if url.path == "/api/case":
                 return self.json(200, {"id": case_id, "name": case_metadata(bondscope.ROOT, case_id).get('name', CASE_NAMES.get(case_id, case_id)), "question": evidence.QUESTION,
                     "model": task_model('analysis'), "models": {"documents": task_model('analysis'), "tables": task_model('tables'), "verification": task_model('verification')},
@@ -141,7 +144,8 @@ class Inbox(BaseHTTPRequestHandler):
                     params.get("draft", [""])[0], params.get("sha256", [""])[0])
                 self.send_response(200)
                 self.send_header("Content-Type", "text/csv; charset=utf-8")
-                self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+                self.send_header("Content-Disposition", "attachment; filename=\"reviewed.csv\"; filename*=UTF-8''" + quote(name, safe=''))
+                self.send_header("Content-Length", str(len(raw)))
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self.end_headers()
@@ -153,7 +157,7 @@ class Inbox(BaseHTTPRequestHandler):
         self.json(404, {"error": "Не найдено."})
 
     def do_POST(self):
-        if self.path not in ("/api/review", "/api/runs/start", "/api/draft/decision", '/api/cases/import'):
+        if self.path not in ("/api/review", "/api/runs/start", "/api/draft/decision", '/api/cases/import', '/api/reconciliation/preview', '/api/reconciliation/save'):
             return self.json(404, {"error": "Не найдено."})
         host = self.headers.get("Host")
         if (host not in self.allowed_hosts() or self.headers.get("Origin") != f"http://{host}"
@@ -162,12 +166,16 @@ class Inbox(BaseHTTPRequestHandler):
         if self.path != "/api/review":
             try:
                 length = int(self.headers.get("Content-Length", "0"))
-                limit = MAX_TOTAL * 4 // 3 + 200000 if self.path == '/api/cases/import' else 4096
+                limit = MAX_TOTAL * 4 // 3 + 200000 if self.path == '/api/cases/import' else 20000 if self.path.startswith('/api/reconciliation/') else 4096
                 if not 0 < length <= limit or self.headers.get("Content-Type") != "application/json":
                     raise ValueError("Expected a small JSON request")
                 body = json.loads(self.rfile.read(length))
                 if not isinstance(body, dict):
                     raise ValueError("Expected JSON object")
+                if self.path == '/api/reconciliation/preview':
+                    return self.json(200, reconciliation_preview(bondscope.ROOT, body))
+                if self.path == '/api/reconciliation/save':
+                    return self.json(200, self.server.reviews.configure(body))
                 if self.path == '/api/cases/import':
                     return self.json(201, import_case(bondscope.ROOT, body))
                 if self.path == "/api/runs/start":
