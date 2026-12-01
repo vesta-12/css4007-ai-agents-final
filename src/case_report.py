@@ -1,0 +1,215 @@
+"""Portable factual case report. No model calls, network assets or source edits."""
+import copy
+import csv
+import json
+from datetime import datetime, timezone
+from html import escape
+
+from archive_replay import restore
+from case_overview import build_overview
+from case_tools import fingerprint
+from evidence_audit import seal_references
+
+MODES = {'documents': 'Условия и данные', 'tables': 'Сопоставление таблиц / baseline', 'spread': 'Расчёт спреда'}
+STATES = {'not_started': 'Не запускалась', 'running': 'Выполняется', 'failed': 'Запуск остановлен',
+          'stale': 'Материалы или правила изменились', 'invalid': 'Результат не прошёл проверку целостности',
+          'partial': 'Проверка неполная', 'checked': 'Проверено в указанном объёме',
+          'needs_input': 'Нужны решения организатора', 'finished': 'Завершена',
+          'needs_attention': 'Нужны решения организатора', 'reviewed': 'Проверки завершены в указанном объёме'}
+CHECKS = {'contradiction': 'Противоречие', 'missing_input': 'Недостающие данные', 'ambiguous': 'Неоднозначность',
+          'unknown': 'Требуется уточнение', 'supported': 'Требование подтверждено', 'data_issue': 'Проблема в данных', 'confirmed': 'Проблема подтверждена', 'no_issue': 'Противоречие не обнаружено', 'incomplete': 'Проверка неполная'}
+DECISIONS = {'approved': 'Принята организатором', 'rejected': 'Отклонена организатором', 'pending': 'Ожидает решения'}
+
+
+def timestamp(value):
+    try:
+        return datetime.fromtimestamp(value, timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+    except (ValueError, TypeError, OverflowError, OSError):
+        return 'Дата не сохранена'
+
+
+def assemble(run, name, records, overview):
+    """Use latest attempts only; questionable results remain labelled, never replaced by old successes."""
+    report = {'case_id': run.case_id, 'name': name, 'generated_at': datetime.now(timezone.utc).isoformat(),
+              'sections': [], 'references': [], 'materials': [], 'history': copy.deepcopy(overview['history']),
+              'publication_ready': False, 'model_calls': 0, 'notes': list(overview['notes'])}
+    hashes = {n: fingerprint(raw) for n, raw in run.raw.items()}
+    for material in run.materials:
+        report['materials'].append(dict(material, sha256=hashes[material['file']]))
+    reference_ids = {}
+
+    def cite(ref):
+        file, line = ref.get('file'), ref.get('line')
+        if file not in run.raw or type(line) is not int or line < 1:
+            raise ValueError('Invalid source identity')
+        lines = run.raw[file].decode('utf-8-sig').splitlines()
+        if line > len(lines) or ('quote' in ref and ref['quote'] != lines[line - 1]):
+            raise ValueError('Quote differs from source')
+        if ref.get('source_sha256', hashes[file]) != hashes[file]:
+            raise ValueError('Source hash differs from reference')
+        key = (file, line)
+        if key not in reference_ids:
+            ref_id = 'source-' + str(len(report['references']) + 1)
+            reference_ids[key] = ref_id
+            report['references'].append(dict(id=ref_id, file=file, line=line, quote=lines[line-1], sha256=hashes[file]))
+        return reference_ids[key]
+
+    def citations(item):
+        refs = list(item.get('evidence', []))
+        if item.get('source'): refs.append(item['source'])
+        refs.extend(item.get('source_rows', []))
+        if item.get('file') and item.get('line'): refs.append({'file': item['file'], 'line': item['line']})
+        return list(dict.fromkeys(cite(ref) for ref in refs))
+
+    by_id = {r['run_id']: copy.deepcopy(r) for r in records}
+    counted = []
+    for review in overview['reviews']:
+        section = dict(mode=review['mode'], state=review['state'], run_id=review['run_id'],
+                       findings=[], changes=[], drafts=[], limitations=[], coverage={}, model=None)
+        report['sections'].append(section)
+        if not review['run_id']: continue
+        record = by_id[review['run_id']]
+        result = record.get('result') or {}
+        outcome = result.get('outcome') or {}
+        section.update(created_at=record.get('created_at'), model=result.get('model'),
+                       model_policy=copy.deepcopy(result.get('model_policy', {})))
+        counted.append(record)
+        if record.get('source_hashes') != hashes:
+            record['sources_current'] = False
+            section['state'] = 'stale'
+        if section['state'] != 'finished': continue
+        section['state'] = outcome.get('status', 'partial')
+        section['provisional'] = section['state'] in ('partial', 'failed')
+        try:
+            if section['mode'] == 'documents':
+                for check in outcome.get('document_checks', []):
+                    citations(check)
+                checks = seal_references(outcome.get('document_checks', []), run)
+                for check in checks:
+                    refs = citations(check)
+                    audited = check.get('semantic_status') == 'model_reviewed'
+                    section['findings'].append(dict(
+                        title=check['requirement'] if audited else 'Вывод требует ручной проверки',
+                        status=check['status'] if audited else 'unknown',
+                        text=check['analysis'] if audited else 'Соответствие вывода источникам не подтверждено. Сверьте приведённые цитаты.',
+                        action=check.get('action', '') if audited else 'Уточните вывод у автора кейса.',
+                        question=check.get('question', '') if audited else '',
+                        proposal=check.get('proposed_wording', '') if audited else '',
+                        target=check.get('target_file') if audited else None,
+                        semantic_status=check.get('semantic_status', 'unresolved'), references=refs))
+                    if not audited:
+                        record['result']['outcome']['status'] = 'partial'
+                        section.update(state='partial', provisional=True)
+                section['coverage'] = copy.deepcopy(outcome.get('coverage', {}))
+                if not checks or not section['coverage'] or any(v != 'read' for v in section['coverage'].values()):
+                    record['result']['outcome']['status'] = 'partial'
+                    section.update(state='partial', provisional=True)
+            elif section['mode'] == 'tables':
+                if section['provisional']:
+                    section['limitations'] = ['Незавершённый запуск не подтверждает итоговые исправления. Детали доступны в истории ОТК.']
+                    continue
+                restored = restore(record, require_export=False)
+                outcome = restored['result']['outcome']
+                section['baseline'] = copy.deepcopy(outcome.get('baseline'))
+                for item in outcome.get('recommendations', []):
+                    section['findings'].append(dict(title=item['title'], status=(
+                        'data_issue' if item.get('reason') in ('conflicting_existing_value','conflicting_existing_price','invalid_source_value') else
+                        'missing_input' if item.get('reason') in ('missing_or_ambiguous_confirmation','incomplete_target_key') else 'ambiguous'), text=item['action'],
+                        key=item.get('key'), before=item.get('before'), source_value=item.get('source_value'),
+                        action='', question='', proposal='', references=citations(item)))
+                for change in outcome['changes']:
+                    section['changes'].append(dict(change, references=citations(change)))
+                valid_decisions = {}
+                for draft in outcome['drafts']:
+                    decision = record['decisions'].get(draft['draft_id'], {})
+                    state = decision.get('decision', 'pending') if decision.get('sha256') == draft['sha256'] else 'pending'
+                    if state not in DECISIONS: state = 'pending'
+                    if state != 'pending': valid_decisions[draft['draft_id']] = decision
+                    section['drafts'].append({k: draft[k] for k in ('draft_id', 'file', 'sha256', 'revision')})
+                    section['drafts'][-1]['decision'] = state
+                record['decisions'] = valid_decisions
+            else:
+                refs = [cite(r) for r in outcome.get('evidence', [])]
+                if not refs: raise ValueError('Missing spread evidence')
+                section['findings'].append(dict(title='Выполнимость расчёта спреда', status=outcome.get('report_status'),
+                    text=outcome.get('finding', ''), impact=outcome.get('impact', ''), action=outcome.get('next_action', ''),
+                    question='', proposal='', references=refs))
+            section['limitations'] = list(outcome.get('limitations', []))
+        except (ValueError, OSError, KeyError, TypeError, IndexError, AttributeError, csv.Error):
+            # Never let broken citations or tampered drafts become portable assertions.
+            section.update(state='invalid', findings=[], changes=[], drafts=[], coverage={}, baseline=None,
+                           limitations=['Выводы исключены: не удалось подтвердить источники или воспроизвести результат. Повторите проверку в ОТК.'])
+            record['state'] = 'failed'
+    summary = build_overview(run.case_id, counted, overview['capabilities'])
+    report.update(status=summary['status'], counts=summary['counts'])
+    # Invalid sections must not leave orphan citations containing withheld text.
+    used = {ref for section in report['sections'] for item in section['findings'] + section['changes'] for ref in item.get('references', [])}
+    report['references'] = [r for r in report['references'] if r['id'] in used]
+    run.check_sources()
+    return report
+
+
+def render_html(report):
+    """Escape all participant/model text. Only locally generated citation anchors are links."""
+    def text(value):
+        if value is None: return '—'
+        return escape(str(value), quote=True)
+    def value(value):
+        return text(json.dumps(value, ensure_ascii=False))
+    def para(value, cls=''):
+        return '<p class="' + cls + '">' + text(value) + '</p>' if value else ''
+    refs = {r['id']: r for r in report['references']}
+    def links(item):
+        return '<div class="sources">' + ' · '.join('<a href="#' + key + '">' + text(refs[key]['file']) + ':' + str(refs[key]['line']) + '</a>' for key in item.get('references', [])) + '</div>'
+    def table(headers, rows):
+        return '<div class="table-wrap"><table><thead><tr>' + ''.join('<th>'+text(h)+'</th>' for h in headers) + '</tr></thead><tbody>' + ''.join('<tr>'+''.join('<td>'+text(c)+'</td>' for c in row)+'</tr>' for row in rows) + '</tbody></table></div>'
+    body = '<header><div class="brand">ОТК.ai <span>ОТЧЁТ ПО КЕЙСУ</span></div><h1>'+text(report['name'])+'</h1>'
+    body += para('Кейс: '+report['case_id']+' · Сформирован: '+report['generated_at'], 'muted')
+    body += '<strong class="badge">'+text(STATES[report['status']])+'</strong></header>'
+    body += para('Отчёт собран из сохранённых проверок без нового обращения к модели. Готовность кейса к публикации автоматически не подтверждается.', 'notice')
+    body += '<nav><a href="#summary">Сводка</a><a href="#results">Результаты</a><a href="#sources">Цитаты</a><a href="#versions">Версии материалов</a><a href="#history">История</a></nav>'
+    body += '<section id="summary"><h2>Сводка</h2>'
+    body += table(['Показатель', 'Количество'], [(label, report['counts'][key]) for key, label in (
+        ('problems','Проблемы и противоречия'),('missing_inputs','Недостающие данные'),('questions','Вопросы и уточнения'),
+        ('draft_cells','Изменённые ячейки в черновиках'),('approved_drafts','Принятые версии черновиков'))])
+    body += para('Счётчики включают только последние завершённые, актуальные и проверенные результаты. Предварительные выводы показаны отдельно; они не включены в сводку.', 'muted')
+    body += table(['Проверка','Состояние','Модель','Запуск'], [(MODES[s['mode']],STATES.get(s['state'],s['state']),s['model'] or '—',s['run_id'] or '—') for s in report['sections']])+'</section>'
+    body += '<section id="results"><h2>Результаты проверок</h2>'
+    for section in report['sections']:
+        body += '<section class="review"><h3>'+text(MODES[section['mode']])+'</h3>'+para(STATES.get(section['state'],section['state']), 'badge')
+        if section.get('created_at'): body += para('Дата запуска: '+timestamp(section['created_at']), 'muted')
+        if section.get('model_policy'): body += para('Модели этапов: '+json.dumps(section['model_policy'],ensure_ascii=False), 'muted')
+        if section.get('provisional'): body += para('Предварительные результаты: проверка неполная. Не считать этот раздел подтверждением отсутствия других проблем.', 'notice')
+        if section['state'] in ('stale','failed','running','not_started'):
+            body += para('Содержательные выводы этого запуска не включены. Более старый успешный результат не подставляется вместо последней попытки.')
+        for n, finding in enumerate(section['findings'],1):
+            body += '<article><h4>'+str(n)+'. '+text(finding['title'])+'</h4>'+para(CHECKS.get(finding['status'],finding['status']), 'muted')
+            if finding.get('key'): body += para('Ключ записи: '+json.dumps(finding['key'],ensure_ascii=False))
+            body += para(finding['text'])+para(finding.get('impact'))
+            if finding.get('source_value') is not None: body += para('В таблице: '+json.dumps(finding.get('before'),ensure_ascii=False)+'; в источнике: '+json.dumps(finding['source_value'],ensure_ascii=False))
+            if finding.get('action'): body += '<h5>Следующее действие</h5>'+para(finding['action'])
+            if finding.get('question'): body += '<h5>Вопрос организатору</h5>'+para(finding['question'])
+            if finding.get('proposal'): body += '<div class="notice"><h5>Предложение формулировки — не применено</h5>'+para(finding.get('target'))+para(finding['proposal'])+'</div>'
+            body += links(finding)+'</article>'
+        if section.get('baseline'): body += '<h4>Объявленный baseline</h4>'+table(['Показатель','Значение'],[(k,json.dumps(v,ensure_ascii=False)) for k,v in section['baseline'].items()])
+        if section['changes']:
+            body += '<h4>Проверенные изменения в копиях</h4>'+para('Исходники не перезаписаны. Принятие версии разрешает скачивание копии и не означает исправление всех замечаний.')
+            for change in section['changes']:
+                body += '<article>'+para(change['file']+' · строка '+str(change['line'])+' · '+change['column'])+'<div class="change"><code>'+value(change['before'])+'</code> → <code>'+value(change['after'])+'</code></div>'+links(change)+'</article>'
+        if section['drafts']:
+            body += '<h4>Решения по версиям</h4>'+table(['Файл','Версия','Решение','SHA-256'],[(d['file'],d['revision'],DECISIONS[d['decision']],d['sha256']) for d in section['drafts']])
+        if section['coverage']: body += '<h4>Объём чтения материалов</h4>'+table(['Файл','Объём'],[(n,{'read':'Прочитан в контексте проверки','header_only':'Только заголовок CSV','truncated':'Прочитан частично','unavailable':'Недоступен'}.get(v,v)) for n,v in section['coverage'].items()])
+        for limit in section['limitations']: body += para(limit,'muted')
+        body += '</section>'
+    body += '</section><section id="sources"><h2>Цитаты и исходные строки</h2>'+para('Номера относятся к физическим строкам конкретных версий файлов. Совпадение цитаты с файлом само по себе не гарантирует правильность интерпретации.', 'muted')
+    for ref in report['references']:
+        body += '<article id="'+ref['id']+'"><h3>'+text(ref['file'])+' · строка '+str(ref['line'])+'</h3><pre>'+text(ref['quote'])+'</pre>'+para('SHA-256: '+ref['sha256'],'hash')+'</article>'
+    if not report['references']: body += para('Включённых проверенных цитат нет.')
+    body += '</section><section id="versions"><h2>Версии материалов на момент формирования</h2>'+table(['Файл','Роль','SHA-256'],[(m['file'],m['role'],m['sha256']) for m in report['materials']])+'</section>'
+    body += '<section id="history"><h2>История запусков</h2>'+table(['Дата (UTC)','Проверка','Состояние на момент экспорта','ID запуска'],[(timestamp(h['created_at']),MODES[h['mode']],STATES.get(h['state'],h['state']) if h['sources_current'] else 'Прежние материалы или правила',h['run_id']) for h in report['history']])+'</section>'
+    body += '<footer><h2>Ограничения отчёта</h2>'+''.join(para(n) for n in report['notes'])+para('Отчёт — снимок на указанное время. Последующие изменения материалов и решений в него не попадут. Хеши позволяют сверить версии, но не являются электронной подписью.')+para('Для PDF откройте файл в браузере и выберите «Печать → Сохранить как PDF».','muted')+'</footer>'
+    return '''<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; base-uri 'none'; form-action 'none'">
+<title>ОТК.ai — '''+text(report['name'])+'''</title><style>
+:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#f4f4f5;color:#24252a;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1000px;margin:36px auto;background:white;padding:48px;border:1px solid #e0e0e2;border-radius:14px}h1{font-size:34px;line-height:1.2;margin:24px 0 12px}h2{font-size:24px;margin:36px 0 16px}h3{font-size:19px}h4{font-size:16px;margin:0 0 10px}h5{font-size:14px;margin:14px 0 0}p{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0}.brand{font-size:23px;font-weight:700;letter-spacing:-.5px}.brand span{font-size:11px;letter-spacing:1.5px;margin-left:16px;color:#74747a}.muted,.hash{color:#66666f;font-size:13px}.hash{font-family:monospace;overflow-wrap:anywhere}.badge{display:inline-block;padding:4px 9px;background:#ededf0;border-radius:6px;font-size:13px}.notice{background:#f5f5f7;border-left:3px solid #98989d;padding:16px;border-radius:0 6px 6px 0}nav{display:flex;flex-wrap:wrap;gap:18px;margin:24px 0}a{color:#35353b;text-underline-offset:3px}article{padding:18px 0;border-bottom:1px solid #e5e5e8;break-inside:avoid}.review{margin:28px 0 42px}table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}th,td{padding:11px 9px;text-align:left;vertical-align:top;border-bottom:1px solid #ddd;overflow-wrap:anywhere}th{background:#f5f5f7;font-weight:600}pre,code{font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f5f7;padding:4px}pre{padding:16px}.sources{font-size:12px;margin-top:12px}footer{margin-top:40px;border-top:1px solid #ddd}.table-wrap{overflow-x:auto}@media(max-width:640px){main{margin:0;padding:22px;border:0;border-radius:0}h1{font-size:27px}.brand span{display:block;margin:4px 0}}@media print{@page{size:A4;margin:16mm}body{background:white;font-size:10pt}main{margin:0;padding:0;border:0;max-width:none}nav{display:none}h2,h3,h4{break-after:avoid}thead{display:table-header-group}tr{break-inside:avoid}.table-wrap{overflow:visible}a{text-decoration:none}pre{font-size:9pt}h1{font-size:24pt}}
+</style></head><body><main>'''+body+'</main></body></html>'

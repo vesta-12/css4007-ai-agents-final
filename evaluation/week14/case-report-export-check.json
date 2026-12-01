@@ -1,0 +1,19 @@
+{
+  "case_id": "upload_57d8c725b7cb48c28bee75c8",
+  "format": "self_contained_html",
+  "model_calls": 0,
+  "test_suite": {
+    "passed": 142,
+    "failed": 0
+  },
+  "checks": {
+    "browser_download": true,
+    "download_content_checked": true,
+    "latest_http_export": true,
+    "internal_citation_anchors": true,
+    "partial_stale_and_failed_states": true,
+    "tampered_quotes_and_csv_withheld": true,
+    "no_model_calls_or_source_writes": true
+  },
+  "downloaded_file_sha256": "407811daf638414dfef9387a98c9f12c24ddfe8dcd5739f6b48ab49a8f33eb39"
+}

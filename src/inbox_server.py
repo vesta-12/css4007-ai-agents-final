@@ -121,6 +121,17 @@ class Inbox(BaseHTTPRequestHandler):
                     "model": task_model('analysis'), "models": {"documents": task_model('analysis'), "tables": task_model('tables'), "verification": task_model('verification')},
                     "capabilities": {"documents": True, "tables": reconciliation_profile(case_id) is not None or case_id == "attendance_demo"},
                     "materials": bondscope.list_materials(case_id)})
+            if url.path == '/api/report/download':
+                name = case_metadata(bondscope.ROOT, case_id).get('name', CASE_NAMES.get(case_id, case_id))
+                filename, raw = self.server.reviews.case_report(case_id, name)
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/html; charset=utf-8')
+                self.send_header('Content-Disposition', "attachment; filename=\"otk-report.html\"; filename*=UTF-8''" + quote(filename, safe=''))
+                self.send_header('Content-Length', str(len(raw)))
+                self.send_header('Cache-Control', 'no-store')
+                self.send_header('X-Content-Type-Options', 'nosniff')
+                self.end_headers()
+                return self.wfile.write(raw)
             if url.path == '/api/overview':
                 return self.json(200, self.server.reviews.overview(case_id))
             if url.path == "/api/material":

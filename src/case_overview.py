@@ -16,7 +16,7 @@ def build_overview(case_id, records, capabilities):
         state = 'stale' if not record.get('sources_current', False) else record['state']
         reviews.append({'mode': mode, 'run_id': record['run_id'], 'state': state, 'status': outcome.get('status'),
                         'created_at': record.get('created_at'), 'archived': record.get('archived', False), 'model': result.get('model')})
-        if state != 'finished': continue
+        if state != 'finished' or outcome.get('status') in ('partial', 'failed'): continue
         if mode == 'documents':
             for index, check in enumerate(outcome.get('document_checks', [])):
                 if check['status'] == 'supported': continue

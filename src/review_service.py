@@ -111,6 +111,24 @@ class ReviewService:
                     'can_configure': case_id not in PROFILES and case_id != 'attendance_demo' and sum(n.lower().endswith('.csv') for n in snapshot.raw) >= 2}
             return build_overview(case_id, list(records.values()), caps)
 
+    def case_report(self, case_id, name):
+        from case_report import assemble, render_html
+        with self.lock:
+            snapshot = CaseRun(case_id)
+            overview = self.overview(case_id)
+            records = []
+            for review in overview['reviews']:
+                rid = review['run_id']
+                if not rid:
+                    continue
+                job = self.jobs.get(rid)
+                record = self.public_job(rid, job) if job else self.archived(rid, mask_export=False)
+                records.append(copy.deepcopy(dict(record, sources_current=review['state'] != 'stale')))
+            report = assemble(snapshot, name, records, overview)
+            raw = render_html(report).encode('utf-8')
+            snapshot.check_sources()
+            return 'otk-' + case_id + '-report.html', raw
+
     def record_spread(self, run, report, model):
         run.check_sources()
         outcome = dict(report, status={'confirmed': 'needs_input', 'incomplete': 'partial', 'no_issue': 'checked'}[report['status']],

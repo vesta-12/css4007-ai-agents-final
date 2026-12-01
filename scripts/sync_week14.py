@@ -13,6 +13,7 @@ from model_config import DEFAULT_MODEL, set_env_model
 TARGET = Path.home() / "PycharmProjects/css4007-ai-agents-final"
 BASE = "ec2a8db"
 FILES = [
+    "src/case_report.py", "tests/test_case_report.py",
     "src/archive_replay.py", "tests/test_archive_replay.py",
     "src/reconciliation_config.py", "frontend/mapping.js", "tests/test_reconciliation_config.py",
     "src/case_ingest.py", "src/case_overview.py", "frontend/workspace.js", "tests/test_workspace.py", "scripts/sync_week14.py",
@@ -140,9 +141,9 @@ def main():
         changes = subprocess.run(['git', 'diff', '--cached', '--quiet', '--', *owned], cwd=TARGET)
         if changes.returncode == 1:
             message = SOURCE / '.private/commit-message.txt'
-            message.write_text('Complete case workspace and verified CSV exports\n\n'
+            message.write_text('Add portable case reports and verified workspace exports\n\n'
                                'Add organizer-confirmed CSV mappings with unequal key names, a read-only preview and source-bound repair rules. '
-                               'Preserve originals, block ambiguous repairs and invalidate stale settings and exports. Integrate case upload, overview and approval workflows. Revalidate archived CSV repairs without model calls and preserve exact-version approvals across restarts.\n')
+                               'Preserve originals, block ambiguous repairs and invalidate stale settings and exports. Integrate case upload, overview and approval workflows. Revalidate archived CSV repairs without model calls and preserve exact-version approvals across restarts. Export self-contained case reports with validated sources and explicit coverage limits.\n')
             subprocess.run(['git', 'commit', '--only', '--file', str(message), '--', *owned], cwd=TARGET, check=True)
         elif changes.returncode:
             raise SystemExit('Cannot inspect staged changes')

@@ -264,3 +264,7 @@ button:disabled { cursor: default; opacity: .5; }
 #mapping-preview .metrics { margin:14px 0; }
 #mapping-dialog .dialog-actions { flex-wrap:wrap; }
 @media(max-width:520px) { #mapping-dialog { padding:18px; } .mapping-grid { grid-template-columns:1fr; } .mapping-entry { align-items:flex-start; flex-direction:column; } }
+
+.overview-report { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin:16px 0 24px; }
+.overview-report a { text-decoration:none; font-size:12px; white-space:nowrap; }
+.overview-report .muted { font-size:12px; }
