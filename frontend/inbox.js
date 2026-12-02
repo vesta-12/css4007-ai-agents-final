@@ -430,6 +430,7 @@ function documentThread(){
   if(!job){if(!state.busy&&!state.runError)html+='<p class="finding">Можно ли выполнить то, что требуется от участников?</p><p>Сопоставим бриф, критерии оценки, словарь и доступные данные. Выделим противоречия, недостающие условия и требования, которые уже обеспечены материалами.</p><div class="note">Предложения по формулировкам будут показаны отдельно. Исходные документы останутся без изменений.</div>';}
   else{
     html+=runNotice(job)+(job.state==='running'?'':'<span class="tag">'+esc(workflowStatus())+'</span>');
+    if(o?.verification_error)html+='<div class="note" role="status"><strong>Перепроверка выводов не завершена.</strong><p>Часть ответа модели не удалось проверить. Сохранённые выводы доступны ниже; неподтверждённые пункты требуют ручной проверки. Это не означает, что проблемы устранены.</p></div>';
     if(o?.document_checks){
       html+='<div class="metrics"><div><strong>'+o.issue_count+'</strong><span>вопросов к организатору</span></div><div><strong>'+o.supported_count+'</strong><span>поддержанных требований</span></div></div>';
       const names={supported:'Поддержано материалами',contradiction:'Противоречие',missing_input:'Не хватает входных данных',ambiguous:'Нужно уточнить условие',unknown:'Недостаточно оснований'};

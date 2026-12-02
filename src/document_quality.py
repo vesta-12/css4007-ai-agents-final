@@ -15,6 +15,7 @@ def verify_result(client, result, run, on_event=None):
     current = copy.deepcopy(original)
     audits, calls, failure = [], 0, None
     decisions = []
+    phase = 'verification'
 
     def emit(stage):
         if on_event:
@@ -28,10 +29,12 @@ def verify_result(client, result, run, on_event=None):
             audits.append({'stage': 'verification', 'decisions': copy.deepcopy(decisions)})
             flagged = [i for i, d in enumerate(decisions) if d['analysis_verdict'] == 'revise'][:8]
             if flagged:
+                phase = 'correction'
                 emit('correcting_analysis')
                 calls += 1
                 corrected, _ = correct_checks(client, [current[i] for i in flagged], [decisions[i] for i in flagged], passages, run)
                 corrected = seal_references(corrected, run)
+                phase = 'correction_verification'
                 emit('verifying')
                 calls += 1
                 checked, _ = audit_checks(client, corrected, passages, coverage=coverage)
@@ -42,7 +45,11 @@ def verify_result(client, result, run, on_event=None):
         # Provider refusal, invalid audit or context overflow cannot count as success.
         # Keep candidate evidence available, withhold unverified assertions.
         failure = type(exc).__name__
-        decisions = [{'index': i, 'analysis_verdict': 'needs_context', 'action_ok': False, 'wording_ok': False,
+        # A later correction failure does not invalidate independent decisions
+        # already checked against the original sources. Corrected candidates are
+        # only adopted after their own audit succeeds.
+        accepted = {d['index']: d for d in decisions if d['analysis_verdict'] == 'supported'}
+        decisions = [accepted.get(i) or {'index': i, 'analysis_verdict': 'needs_context', 'action_ok': False, 'wording_ok': False,
                       'reason': 'Перепроверка не завершена (' + failure + ').', 'evidence': c['evidence'],
                       'model': task_model('verification')} for i, c in enumerate(current)]
     checked = seal_references(apply_audit(current, decisions), run)
@@ -51,11 +58,12 @@ def verify_result(client, result, run, on_event=None):
                    scope='source_grounded_document_review', publication_ready=False, export_eligible=False,
                    issue_count=sum(c['status'] != 'supported' for c in checked),
                    supported_count=sum(c['status'] == 'supported' for c in checked),
-                   unresolved_count=unresolved, verification_error=failure)
+                   unresolved_count=unresolved, verification_error=failure,
+                   verification_error_stage=phase if failure else None)
     incomplete = unresolved or failure or not checked or any(v != 'read' for v in outcome['coverage'].values())
     outcome['status'] = 'partial' if incomplete else 'needs_input' if outcome['issue_count'] else 'checked'
     outcome['limitations'] = [
-        'Цитаты сверены с текстом и хешем источника; выводы дополнительно проверены моделью. Это не гарантия полноты или истинности.',
+        'Цитаты сверены с текстом и хешем источника. Модельную перепроверку прошли ' + str(len(checked) - unresolved) + ' из ' + str(len(checked)) + ' выводов. Это не гарантия полноты или истинности.',
         'Неподтверждённые выводы отмечены отдельно. Изменения условий требуют решения организатора; исходники не изменены.',
         'Один цикл исправления, не более восьми спорных выводов. Незавершённая перепроверка не означает отсутствие проблем.',
     ]

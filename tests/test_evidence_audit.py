@@ -126,6 +126,32 @@ class EvidenceAuditTests(unittest.TestCase):
         self.assertEqual(result['outcome']['unresolved_count'],1)
         self.assertEqual(len(result['outcome']['candidate_checks']),1)
 
+    def test_correction_failures_preserve_independently_verified_findings(self):
+        original = copy.deepcopy(self.result)
+        original['outcome']['document_checks'] = [self.check, dict(self.check, requirement='Disputed')]
+        accepted = dict(self.decision, evidence=[self.passages[self.ref]])
+        disputed = dict(accepted, index=1, analysis_verdict='revise')
+        for phase in ('correction', 'correction_verification'):
+            with self.subTest(phase=phase):
+                audit_effect = [([accepted, disputed], 1)]
+                if phase == 'correction_verification':
+                    audit_effect.append(ValueError('secret provider body'))
+                with patch('document_quality.audit_checks', side_effect=audit_effect), patch('document_quality.correct_checks') as fix:
+                    if phase == 'correction': fix.side_effect = ValueError('secret provider body')
+                    else: fix.return_value = ([dict(self.check, analysis='NOT_YET_VERIFIED')], 1)
+                    result = verify_result(Mock(), original, self.run)
+                outcome = result['outcome']
+                self.assertEqual(outcome['status'], 'partial')
+                self.assertEqual(outcome['verification_error_stage'], phase)
+                self.assertEqual(outcome['unresolved_count'], 1)
+                self.assertEqual(outcome['document_checks'][0]['semantic_status'], 'model_reviewed')
+                self.assertEqual(outcome['document_checks'][0]['analysis'], self.check['analysis'])
+                self.assertEqual(outcome['document_checks'][1]['status'], 'unknown')
+                self.assertNotIn('NOT_YET_VERIFIED', json.dumps(result))
+                self.assertNotIn('secret provider body', json.dumps(result))
+                self.assertEqual(result['model_calls'], 3 if phase == 'correction' else 4)
+                self.assertFalse(outcome['publication_ready'])
+
     def test_successful_report_copies_verified_facts_and_no_hidden_candidate(self):
         client=Mock();client.chat.completions.create.return_value=response({'decisions':[self.decision]})
         result=verify_result(client,self.result,self.run)

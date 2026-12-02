@@ -23,3 +23,14 @@ elements['mapping-allowed']={value:'returned и not_returned'};
 vm.runInContext('renderAllowedValues()',ctx);assert.match(elements['mapping-values'].innerHTML,/Значений: 1/);
 elements['mapping-allowed'].value='returned\nnot_returned';vm.runInContext('renderAllowedValues()',ctx);assert.match(elements['mapping-values'].innerHTML,/Значений: 2/);
 console.log('Frontend state and mapping checks passed');
+
+const workspace=vm.createContext({});
+vm.runInContext(fs.readFileSync(require.resolve('../frontend/workspace.js'),'utf8'),workspace);
+assert.equal(workspace.overviewMetric(null,'problems').value,'—');
+assert.equal(workspace.overviewMetric({metrics:{problems:{value:null,state:'incomplete'}}},'problems').value,'—');
+assert.equal(workspace.overviewMetric({metrics:{problems:{value:0,state:'complete'}}},'problems').value,0);
+assert.equal(workspace.overviewMetric({metrics:{questions:{value:3,state:'incomplete'}}},'questions').value,3);
+assert.equal(workspace.overviewMetric({metrics:{draft_cells:{value:null,state:'not_applicable'}}},'draft_cells').hint,'Не применяется');
+for(const status of ['partial','running'])assert.match(workspace.overviewEmptyTitle({status,counts_complete:false},'problems'),/ещё не установлен/);
+assert.match(workspace.overviewEmptyTitle({status:'reviewed',counts_complete:true},'problems'),/замечаний не найдено/);
+console.log('Overview distinguishes pending findings, incomplete totals and verified zero');

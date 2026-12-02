@@ -12,10 +12,21 @@ async function loadWorkspaceCase(id){
   switchMode('overview');
 }
 
+function overviewMetric(o,key){
+  const m=o?.metrics?.[key]||{value:null,state:'incomplete'};
+  return {value:m.value??'—',hint:m.state==='not_applicable'?'Не применяется':m.state==='incomplete'?(m.value==null?'Итог не установлен':'Пока найдено; проверка неполная'):'В актуальных результатах'};
+}
+
+function overviewEmptyTitle(o,filter){
+  if(o.status==='not_started')return 'Начните с проверки условий';
+  if(!o.counts_complete)return 'Итог по этой группе ещё не установлен';
+  return filter&&filter!=='all'?'В этой группе замечаний не найдено':'В выполненных проверках замечаний не найдено';
+}
+
 function overviewList(){
   const categories=[['all','Все замечания'],['problems','Проблемы и противоречия'],['missing_inputs','Недостающие данные'],['questions','Вопросы и уточнения']];
   const needle=$('searchbox').value.trim().toLowerCase();
-  $('items').innerHTML=categories.filter(([,name])=>name.toLowerCase().includes(needle)).map(([key,name])=>'<button class="row '+((state.overviewFilter||'all')===key?'selected':'')+'" data-filter="'+key+'"><span><strong>'+name+'</strong><small>'+(key==='all'?'Результаты последних проверок':(state.overview?.counts?.[key]??'—')+' в актуальных результатах')+'</small></span></button>').join('');
+  $('items').innerHTML=categories.filter(([,name])=>name.toLowerCase().includes(needle)).map(([key,name])=>'<button class="row '+((state.overviewFilter||'all')===key?'selected':'')+'" data-filter="'+key+'"><span><strong>'+name+'</strong><small>'+(key==='all'?'Результаты последних проверок':esc(overviewMetric(state.overview,key).value)+' · '+esc(overviewMetric(state.overview,key).hint))+'</small></span></button>').join('');
   $('items').querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{state.overviewFilter=b.dataset.filter;overviewList();paintOverview();});
 }
 
@@ -39,7 +50,8 @@ function paintOverview(){
   const reviewState=r=>r.state==='stale'?'Материалы или правила изменились':r.state==='not_started'?'Ещё не запускалась':r.state==='running'?'Выполняется':r.state==='failed'?'Запуск остановлен':(outcomeNames[r.status]||'Результат сохранён');
   let html='<div class="overview-heading"><span class="eyebrow">ОБЗОР КЕЙСА</span><h1>'+esc(state.info.name)+'</h1><p class="muted">'+names().length+' материалов · '+esc(statuses[o.status])+'</p></div>';
   html+='<div class="overview-report"><a class="secondary" href="'+esc('/api/report/download?'+new URLSearchParams({case:state.info.id}))+'" download="'+esc('otk-'+state.info.id+'-report.html')+'">Скачать отчёт</a><span class="muted">HTML · выводы, цитаты и исправления · без нового анализа</span></div>';
-  html+='<div class="overview-metrics">' +[['problems','проблем'],['missing_inputs','пробелов в данных'],['questions','вопросов'],['draft_cells','правок в черновиках']].map(([key,label])=>'<div><strong>'+o.counts[key]+'</strong><span>'+label+'</span></div>').join('')+'</div>';
+  html+='<div class="overview-metrics">' +[['problems','проблем'],['missing_inputs','пробелов в данных'],['questions','вопросов'],['draft_cells','правок в черновиках']].map(([key,label])=>{const m=overviewMetric(o,key);return '<div><strong>'+m.value+'</strong><span>'+label+'</span><small class="muted">'+esc(m.hint)+'</small></div>';}).join('')+'</div>';
+  if(!o.counts_complete&&o.status!=='not_started')html+='<div class="note" role="status"><strong>Проверка ещё не дала полного результата.</strong><p>'+(o.pending_review_count?'Выводов на ручной проверке: '+o.pending_review_count+'. Они учтены в вопросах; наличие проблемы ещё не подтверждено. ':'')+'Прочерк не означает отсутствие проблем. Откройте проверку, чтобы увидеть сохранённые выводы и ограничения.</p></div>';
   html+='<section class="overview-section"><h2>Проверки</h2><div class="review-cards">'+o.reviews.map(r=>'<article class="review-card"><div><h3>'+esc(modes[r.mode])+'</h3><p>'+esc(reviewState(r))+'</p>'+(r.archived?'<small>Сохранённый запуск</small>':'')+'</div><div class="review-buttons">'+(r.run_id?'<button class="secondary" data-open-run="'+esc(r.run_id)+'" data-mode="'+r.mode+'">Открыть</button>':'')+'<button class="'+(r.run_id?'secondary':'primary')+'" data-start-mode="'+r.mode+'" '+(state.busy||o.status==='running'||(r.mode==='tables'&&!o.capabilities.tables)?'disabled':'')+'>Проверить</button></div></article>').join('')+'</div></section>';
   if(o.capabilities.can_configure)html+='<div class="mapping-entry"><p>Укажите, какие записи и значения подтверждают друг друга.</p><button class="secondary" id="configure-mapping" '+(state.busy?'disabled':'')+'>'+(o.capabilities.tables?'Правила сопоставления':'Настроить сопоставление')+'</button></div>';
   if(o.capabilities.has_csv&&!o.capabilities.tables)html+='<p class="note">Таблицы доступны в материалах и анализе условий. Для автоматического сопоставления нужно отдельно задать ключи и подтверждающий источник; для этого кейса правила ещё не настроены.</p>';
@@ -48,7 +60,7 @@ function paintOverview(){
   const findings=o.findings.filter(f=>!state.overviewFilter||state.overviewFilter==='all'||f.group===state.overviewFilter);
   const groupNames={problems:'Проблема',missing_inputs:'Не хватает данных',questions:'Нужно уточнить'};
   html+='<section class="overview-section"><h2>Что требует внимания</h2>';
-  html+=findings.length?findings.map(f=>'<article class="overview-finding"><span class="tag">'+groupNames[f.group]+'</span><h3>'+esc(f.title)+'</h3><p>'+esc(f.text)+'</p>'+(f.action?'<p class="muted"><strong>Следующее действие.</strong> '+esc(f.action)+'</p>':'')+'<button class="back" data-open-run="'+esc(f.run_id)+'" data-mode="'+f.mode+'" data-index="'+f.index+'">Открыть замечание и источники →</button></article>').join(''):'<div class="overview-empty"><strong>'+(o.status==='not_started'?'Начните с проверки условий':state.overviewFilter&&state.overviewFilter!=='all'?'В этой группе нет актуальных замечаний':'В актуальных результатах нет замечаний')+'</strong><p>'+(o.status==='not_started'?'Агент сопоставит требования с материалами. Здесь появятся выводы и следующие действия.':'Учитывайте выполненные проверки и их ограничения; ещё не запущенные проверки не считаются пройденными.')+'</p></div>';
+  html+=findings.length?findings.map(f=>'<article class="overview-finding"><span class="tag">'+(f.verification_pending?'На проверке':groupNames[f.group])+'</span><h3>'+esc(f.title)+'</h3><p>'+esc(f.text)+'</p>'+(f.action?'<p class="muted"><strong>Следующее действие.</strong> '+esc(f.action)+'</p>':'')+'<button class="back" data-open-run="'+esc(f.run_id)+'" data-mode="'+f.mode+'" data-index="'+f.index+'">Открыть замечание и источники →</button></article>').join(''):'<div class="overview-empty"><strong>'+esc(overviewEmptyTitle(o,state.overviewFilter))+'</strong><p>'+(o.status==='not_started'?'Агент сопоставит требования с материалами. Здесь появятся выводы и следующие действия.':'Учитывайте выполненные проверки и их ограничения; ещё не запущенные проверки не считаются пройденными.')+'</p></div>';
   html+='</section>';
   if(o.counts.draft_cells)html+='<div class="note"><h3>Исправления находятся в черновиках</h3><p>'+o.counts.draft_cells+' изменений ячеек · '+o.counts.approved_drafts+' принятых версий. Исходники сохранены. Откройте проверку таблиц для сравнения версий. Перед скачиванием сохранённой версии программа проверяет исходники, правила и исправления без нового обращения к модели.</p></div>';
   if(o.history.length)html+='<details class="run-log"><summary>История проверок · '+o.history.length+'</summary>'+o.history.map(r=>'<div><span>'+esc(modes[r.mode])+' · '+esc(new Date(r.created_at*1000).toLocaleString('ru-RU'))+(r.sources_current?'':' · прежние материалы')+'</span><button class="back" data-open-run="'+esc(r.run_id)+'" data-mode="'+r.mode+'">Открыть</button></div>').join('')+'</details>';

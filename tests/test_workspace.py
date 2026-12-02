@@ -136,8 +136,8 @@ class OverviewTests(unittest.TestCase):
                     decisions={},result={'outcome':dict(status='needs_input',document_checks=[
                         dict(status='contradiction',requirement='Conflict',analysis='A differs from B',semantic_status='model_reviewed'),
                         dict(status='missing_input',requirement='Missing',analysis='Missing source',semantic_status='model_reviewed'),
-                        dict(status='unknown',requirement='Unknown',analysis='Needs checking',semantic_status='unresolved'),
-                        dict(status='supported',requirement='Fine',analysis='Supported')])})
+                        dict(status='unknown',requirement='Unknown',analysis='Needs checking',semantic_status='model_reviewed'),
+                        dict(status='supported',requirement='Fine',analysis='Supported',semantic_status='model_reviewed')])})
         record.update(updates);return record
 
     def test_independent_counts_and_readiness(self):
@@ -156,6 +156,47 @@ class OverviewTests(unittest.TestCase):
             self.assertEqual(result['reviews'][0]['run_id'],'b'*32)
             self.assertEqual(len(result['history']),2)
             self.assertNotEqual(result['status'],'reviewed')
+            self.assertIsNone(result['metrics']['problems']['value'])
+
+    def test_partial_document_candidates_remain_pending_questions(self):
+        record = self.record()
+        outcome = record['result']['outcome']
+        outcome['status'] = 'partial'
+        outcome['document_checks'] = outcome['document_checks'][:3]
+        for check in outcome['document_checks']:
+            check.update(semantic_status='unresolved', analysis='UNVERIFIED_ASSERTION', action='UNVERIFIED_ACTION')
+        result = build_overview('x', [record], dict(tables=False))
+        self.assertEqual(result['status'], 'partial')
+        self.assertEqual(result['pending_review_count'], 3)
+        self.assertEqual(result['counts']['questions'], 3)
+        self.assertEqual(result['metrics']['questions'], dict(value=3, state='incomplete'))
+        self.assertEqual(result['metrics']['problems'], dict(value=None, state='incomplete'))
+        self.assertEqual(result['metrics']['draft_cells'], dict(value=None, state='not_applicable'))
+        self.assertEqual(len(result['findings']), 3)
+        self.assertTrue(all(f['verification_pending'] for f in result['findings']))
+        self.assertNotIn('UNVERIFIED_', str(result))
+
+    def test_partial_review_preserves_known_counts_but_not_false_zero(self):
+        record = self.record()
+        outcome = record['result']['outcome']
+        outcome['status'] = 'partial'
+        outcome['document_checks'] = outcome['document_checks'][:2]
+        outcome['document_checks'][1]['semantic_status'] = 'unresolved'
+        result = build_overview('x', [record], dict(tables=False))
+        self.assertEqual(result['metrics']['problems'], dict(value=1, state='incomplete'))
+        self.assertEqual(result['metrics']['questions'], dict(value=1, state='incomplete'))
+        self.assertIsNone(result['metrics']['missing_inputs']['value'])
+        self.assertFalse(result['counts_complete'])
+
+    def test_completed_clean_review_has_real_zero_and_empty_review_does_not(self):
+        record = self.record()
+        outcome = record['result']['outcome']
+        outcome.update(status='checked', document_checks=[outcome['document_checks'][-1]])
+        result = build_overview('x', [record], dict(tables=False))
+        self.assertEqual(result['status'], 'reviewed')
+        self.assertEqual(result['metrics']['problems'], dict(value=0, state='complete'))
+        self.assertTrue(result['counts_complete'])
+        self.assertIsNone(build_overview('x', [], dict(tables=False))['metrics']['problems']['value'])
 
     def test_table_findings_are_categorized_by_verified_reason(self):
         table=self.record('tables',result={'outcome':dict(status='needs_input',changed_cells=0,unresolved_count=3,recommendations=[

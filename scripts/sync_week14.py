@@ -143,11 +143,10 @@ def main():
         changes = subprocess.run(['git', 'diff', '--cached', '--quiet', '--', *owned], cwd=TARGET)
         if changes.returncode == 1:
             message = SOURCE / '.private/commit-message.txt'
-            message.write_text('Fix responsive workspace, live progress and reconciliation completion\n\n'
-                               'Constrain the case picker, align material rows and display real execution stages. '
-                               'Disable required-field placeholders and warn about unmatched allowed values. '
-                               'Enforce the authorized repair/reinspect cycle before finalization and report unconfirmed existing values. '
-                               'Preserve replay of historical runs with versioned inspection rules.\n')
+            message.write_text('Preserve pending findings and distinguish incomplete overview counts\n\n'
+                               'Keep unresolved document findings visible as questions in the overview and portable report. '
+                               'Display unknown and inapplicable totals as dashes. Preserve independently verified findings '
+                               'when another correction fails, with regression coverage for partial and archived runs.\n')
             subprocess.run(['git', 'commit', '--only', '--file', str(message), '--', *owned], cwd=TARGET, check=True)
         elif changes.returncode:
             raise SystemExit('Cannot inspect staged changes')

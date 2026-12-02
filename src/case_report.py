@@ -87,6 +87,7 @@ def assemble(run, name, records, overview):
                 for check in outcome.get('document_checks', []):
                     citations(check)
                 checks = seal_references(outcome.get('document_checks', []), run)
+                record['result']['outcome']['document_checks'] = checks
                 for check in checks:
                     refs = citations(check)
                     audited = check.get('semantic_status') == 'model_reviewed'
@@ -143,7 +144,8 @@ def assemble(run, name, records, overview):
                            limitations=['Выводы исключены: не удалось подтвердить источники или воспроизвести результат. Повторите проверку в ОТК.'])
             record['state'] = 'failed'
     summary = build_overview(run.case_id, counted, overview['capabilities'])
-    report.update(status=summary['status'], counts=summary['counts'])
+    report.update(status=summary['status'], counts=summary['counts'], metrics=summary['metrics'],
+                  counts_complete=summary['counts_complete'], pending_review_count=summary['pending_review_count'], notes=summary['notes'])
     # Invalid sections must not leave orphan citations containing withheld text.
     used = {ref for section in report['sections'] for item in section['findings'] + section['changes'] for ref in item.get('references', [])}
     report['references'] = [r for r in report['references'] if r['id'] in used]
@@ -171,10 +173,12 @@ def render_html(report):
     body += para('Отчёт собран из сохранённых проверок без нового обращения к модели. Готовность кейса к публикации автоматически не подтверждается.', 'notice')
     body += '<nav><a href="#summary">Сводка</a><a href="#results">Результаты</a><a href="#sources">Цитаты</a><a href="#versions">Версии материалов</a><a href="#history">История</a></nav>'
     body += '<section id="summary"><h2>Сводка</h2>'
-    body += table(['Показатель', 'Количество'], [(label, report['counts'][key]) for key, label in (
+    body += table(['Показатель', 'Количество'], [(label, report['metrics'][key]['value']) for key, label in (
         ('problems','Проблемы и противоречия'),('missing_inputs','Недостающие данные'),('questions','Вопросы и уточнения'),
         ('draft_cells','Изменённые ячейки в черновиках'),('approved_drafts','Принятые версии черновиков'))])
-    body += para('Счётчики включают только последние завершённые, актуальные и проверенные результаты. Предварительные выводы показаны отдельно; они не включены в сводку.', 'muted')
+    body += para(' '.join(report['notes']), 'muted')
+    if report['pending_review_count']:
+        body += para('Выводов на ручной проверке: ' + str(report['pending_review_count']) + '. Они включены в вопросы и уточнения; наличие проблемы ещё не подтверждено.', 'notice')
     body += table(['Проверка','Состояние','Модель','Запуск'], [(MODES[s['mode']],STATES.get(s['state'],s['state']),s['model'] or '—',s['run_id'] or '—') for s in report['sections']])+'</section>'
     body += '<section id="results"><h2>Результаты проверок</h2>'
     for section in report['sections']:

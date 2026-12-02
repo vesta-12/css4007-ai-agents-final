@@ -107,9 +107,15 @@ class CaseReportTests(unittest.TestCase):
         self.assertEqual(report['sections'][0]['state'],'partial')
         self.assertIn('Предварительные результаты',html)
         self.assertNotIn('UNVERIFIED_ASSERTION',html);self.assertNotIn('UNVERIFIED_PROPOSAL',html)
+        self.assertEqual(report['counts']['questions'],1)
+        self.assertEqual(report['pending_review_count'],1)
+        self.assertIsNone(report['metrics']['problems']['value'])
+        self.assertIn('Выводов на ручной проверке: 1',html)
+        self.assertIn('<td>Проблемы и противоречия</td><td>—</td>',html)
         job['result']['outcome']['status']='partial'
         check['semantic_status']='model_reviewed'
-        self.assertEqual(self.report()['counts']['problems'],0)
+        self.assertEqual(self.report()['counts']['problems'],1)
+        self.assertEqual(self.report()['metrics']['problems'],dict(value=1,state='incomplete'))
 
     def test_wrong_citation_withholds_the_section(self):
         job=self.document()
@@ -129,7 +135,8 @@ class CaseReportTests(unittest.TestCase):
         job['result']['outcome']['coverage']={}
         report=self.report()
         self.assertEqual(report['sections'][0]['state'],'partial')
-        self.assertEqual(report['counts']['problems'],0)
+        self.assertEqual(report['counts']['problems'],1)
+        self.assertFalse(report['counts_complete'])
 
     def test_stale_materials_hide_previous_findings_and_changes(self):
         self.completed();self.document()
