@@ -62,6 +62,7 @@ def suggestions(run, record):
     files = {n for n in run.raw if n.lower().endswith(('.md', '.txt')) and not n.startswith('_otk_')
              and (not run.case_id.startswith('upload_') or n in original)}
     groups = []
+    offered = set()
     try:
         checks = seal_references(outcome.get('document_checks', []), run)
     except (KeyError, TypeError, ValueError):
@@ -78,6 +79,10 @@ def suggestions(run, record):
             option['id'] = digest(canonical([record['run_id'], i, option]))
             options.append(option)
         if options:
+            edits = frozenset((v['file'], v['line'], v['before'], v['after']) for v in options)
+            if edits in offered:
+                continue
+            offered.add(edits)
             groups.append(dict(title=check['requirement'], index=i, options=options))
     return groups
 

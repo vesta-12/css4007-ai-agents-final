@@ -1,5 +1,8 @@
-from review_result import DATA_ERRORS
 """Combine independent review results without inventing findings or readiness."""
+from finding_groups import group_findings
+from review_result import DATA_ERRORS
+
+
 def build_overview(case_id, records, capabilities):
     modes = ['documents'] + (['tables'] if capabilities['tables'] or any(r['mode'] == 'tables' for r in records) else []) + (['spread'] if capabilities.get('spread') else [])
     latest = {}
@@ -7,7 +10,6 @@ def build_overview(case_id, records, capabilities):
         latest[record['mode']] = record
     counts = dict(problems=0, questions=0, missing_inputs=0, draft_cells=0, approved_drafts=0)
     findings, reviews = [], []
-    pending_review_count = 0
     for mode in modes:
         record = latest.get(mode)
         if not record:
@@ -26,9 +28,7 @@ def build_overview(case_id, records, capabilities):
             for index, check in enumerate(outcome.get('document_checks', [])):
                 pending = check.get('semantic_status') != 'model_reviewed'
                 if check['status'] == 'supported' and not pending: continue
-                pending_review_count += int(pending)
                 group = 'questions' if pending else {'contradiction': 'problems', 'missing_input': 'missing_inputs'}.get(check['status'], 'questions')
-                counts[group] += 1
                 findings.append({'group': group, 'title': 'Вывод требует ручной проверки' if pending else check['requirement'],
                                  'text': 'Соответствие вывода источникам не подтверждено. Сверьте приведённые строки.' if pending else check['analysis'],
                                  'verification_pending': pending, 'provisional': outcome.get('status') == 'partial',
@@ -39,7 +39,6 @@ def build_overview(case_id, records, capabilities):
         elif mode == 'spread':
             if outcome.get('report_status') != 'no_issue':
                 group = 'missing_inputs' if outcome.get('report_status') == 'confirmed' else 'questions'
-                counts[group] += 1
                 findings.append({'group': group, 'title': 'Выполнимость расчёта спреда', 'text': outcome.get('finding', ''),
                     'action': outcome.get('next_action', ''), 'run_id': record['run_id'], 'mode': mode, 'index': 0, 'evidence': outcome.get('evidence', [])})
         else:
@@ -51,10 +50,13 @@ def build_overview(case_id, records, capabilities):
                 reason = item.get('reason', '')
                 group = ('problems' if reason in DATA_ERRORS else
                          'missing_inputs' if reason in ('missing_or_ambiguous_confirmation', 'incomplete_target_key', 'unconfirmed_existing_value') else 'questions')
-                counts[group] += 1
                 findings.append({'group': group, 'title': item.get('title', 'Запись требует проверки'),
                                  'text': item.get('action', ''), 'action': '', 'run_id': record['run_id'], 'mode': mode,
                                  'index': index, 'evidence': item.get('evidence', [])})
+    findings = group_findings(findings, latest)
+    pending_review_count = sum(f.get('verification_pending', False) for f in findings)
+    for finding in findings:
+        counts[finding['group']] += 1
     unmapped = capabilities.get('can_configure') and not capabilities['tables']
     # Empty paired tables already produce a specific finding during reconciliation.
     blocked = unmapped or any(p['state'] == 'invalid' or (p['state'] == 'empty' and not p['paired'])
@@ -78,5 +80,5 @@ def build_overview(case_id, records, capabilities):
             'history': history, 'publication_ready': False, 'capabilities': capabilities,
             'notes': ['Счётчики относятся к последним актуальным запускам. Неподтверждённые выводы учтены как вопросы для проверки, а не установленные проблемы.',
                       'Прочерк означает, что результат ещё не установлен или показатель неприменим. При неполной проверке числа отражают только уже найденные замечания.',
-                      'Замечания разных проверок не объединяются автоматически.',
+                      'Повторы одной проблемы учтены один раз. У каждого замечания сохранены исходные строки и проверки.',
                       'Изменения ячеек относятся к черновикам: исходные файлы не перезаписывались.']}

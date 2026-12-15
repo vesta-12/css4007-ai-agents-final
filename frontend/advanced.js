@@ -11,7 +11,8 @@ function versionLinks(){
 function versionSummary(total,complete){
   const rev=info.revision;
   if(!rev)return '';
-  const before=rev.previous_count;
+  // Old copies counted raw observations. Only compare like-for-like snapshots.
+  const before=rev.count_basis==='grouped_v1'?rev.previous_count:null;
   const counts=complete&&Number.isInteger(before)?`Замечания: <strong>${before} → ${total}</strong>`:'';
   return `<div class="comparison"><span>${icon('edit')}Копия №${esc(rev.version.slice(0,8).toUpperCase())} · ${plural(rev.edits,'правка','правки','правок')}</span><span>${counts}</span></div>`;
 }
@@ -54,7 +55,28 @@ function advancedOverview(){
 const reviewLabels={supported:'Подтверждено',contradiction:'Противоречие',ambiguous:'Нужно уточнить',
   missing_input:'Не хватает данных',unknown:'Недостаточно оснований',confirmed:'Проблема подтверждена',
   no_issue:'Противоречия не выявлены',incomplete:'Проверка неполная'};
-function findingDetails(r,entry,index){
+// The case overview owns identity. A run still exposes its exact observations
+// under the group, including existing bookmarks to individual indices.
+function inspectionGroups(r, entries){
+  const byIndex=new Map();
+  for(const issue of overview.findings){
+    const items=(issue.members||[]).filter(m=>m.run_id===r.run_id && entries[m.index]);
+    if(items.length>1)for(const m of items)byIndex.set(m.index,{issue,items});
+  }
+  const cards=[];
+  entries.forEach((entry,index)=>{
+    const group=byIndex.get(index);
+    if(!group)cards.push(findingDetails(r,entry,index));
+    else if(group.items[0].index===index){
+      const list=group.items.map(m=>findingDetails(r,entries[m.index],m.index,m)).join('');
+      cards.push('<details class="finding"><summary><span>'+esc(group.issue.title)+
+        '<small>Исходные наблюдения · '+group.items.length+'</small></span></summary>'+list+'</details>');
+    }
+  });
+  return cards;
+}
+
+function findingDetails(r,entry,index,member){
   const doc=r.mode==='documents', plan=r.next_steps?.items?.find(p=>p.index===index);
   const pending=doc&&entry.semantic_status!=='model_reviewed';
   const title=pending?'Нужна проверка источников':(entry.requirement||entry.title||'Выполнимость расчёта спреда');
@@ -71,7 +93,7 @@ function findingDetails(r,entry,index){
     ['Влияние',entry.impact],['Следующее действие',entry.next_action||(entry.action!==text?entry.action:'')],
     ['Уточнить у автора',entry.question],['Возможная формулировка',entry.proposed_wording],['Ограничение',entry.proposal_warning]
   ].filter(([,v])=>v).map(([label,v])=>`<p><b>${label}</b><br>${esc(v)}</p>`).join('');
-  return `<details class="finding" id="finding-${index}"><summary><span>${esc(title)}
+  return `<details class="${member?'observation':'finding'}" id="finding-${index}"><summary><span>${member?.file?esc(member.file)+' · строка '+esc(member.line)+(member.column?' · '+esc(member.column):''):esc(title)}
     ${key||label?`<small>${key||esc(label)}</small>`:''}</span></summary>
     <p>${esc(text)}</p>${detail}
     ${entry.source_value!=null?`<p>В таблице: ${shownValue(entry.before)} · В источнике: ${shownValue(entry.source_value)}</p>`:''}
@@ -128,12 +150,13 @@ function paintAdvanced(heading,repairs){
       return;
     }
     const entries=out.document_checks||out.recommendations||(r.mode==='spread'?[out]:[]);
+    const cards=inspectionGroups(r,entries);
     const baseline=out.baseline?`<p class="notice">Базовая точность: ${esc(out.baseline.accuracy)} · верных прогнозов ${esc(out.baseline.correct)} из ${esc(out.baseline.validation_records)}. Прогноз большинства: ${esc(out.baseline.prediction)}.</p>`:'';
     const extra=['coverage','review_stages','grounding_audits','audit_decisions','aspect_coverage','limitations'].filter(k=>out[k]!=null);
     container.innerHTML=heading+notice+baseline+advancedDrafts(r,out)+
-      (entries.length?`<div class="inspection-search"><h3 id="found-count">Результаты · ${entries.length}</h3>
+      (entries.length?`<div class="inspection-search"><h3 id="found-count">Результаты · ${cards.length}</h3>
       <label class="search">${icon('search')}<input id="find-result" type="search" placeholder="Найти в результатах" aria-label="Найти в результатах"></label></div>
-      ${entries.map((v,i)=>findingDetails(r,v,i)).join('')}<p id="nothing-found" hidden>Совпадений нет</p>`:
+      ${cards.join('')}<p id="nothing-found" hidden>Совпадений нет</p>`:
       '<p>'+(out.status==='checked'?'В проверенном объёме замечаний нет.':'Нет достаточных данных для вывода.')+'</p>')+
       (out.findings_truncated?'<p class="notice">Показана только часть замечаний.</p>':'')+
       (extra.length?rawDetails('Охват проверки и основания',Object.fromEntries(extra.map(k=>[k,out[k]]))):'');
@@ -145,10 +168,14 @@ function paintAdvanced(heading,repairs){
         if(!el.hidden)count++;
       }
       $('nothing-found').hidden=!!count;
-      $('found-count').textContent=search.value.trim()?'Найдено: '+count+' из '+entries.length:'Результаты · '+entries.length;
+      $('found-count').textContent=search.value.trim()?'Найдено: '+count+' из '+cards.length:'Результаты · '+cards.length;
     };
     const focused=$('finding-'+params.get('index'));
-    if(focused){focused.open=true;focused.scrollIntoView({block:'start'});}
+    if(focused){
+      const parent=focused.closest('.finding');
+      if(parent)parent.open=true;
+      focused.open=true;focused.scrollIntoView({block:'start'});
+    }
   }).catch(err=>{if(sequence===advancedRequest)container.innerHTML=back+'<p class="notice">'+esc(err.message)+'</p>';});
 }
 async function advancedAction(b){

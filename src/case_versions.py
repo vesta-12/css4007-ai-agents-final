@@ -59,7 +59,7 @@ def recheck(flows, name, case_id, token, approve_drafts, text_ids=None):
         copy_name = base[:81] + ' · ' + version[:8].upper()
         lineage = dict(parent=case_id, base=base, signature=signature, version=version,
                        fixed_profile=fixed_profile(root, case_id),
-                       edits=len(selected) + len(offer['changes']),
+                       edits=len(selected) + len(offer['changes']), count_basis='grouped_v1',
                        previous_count=sum(overview['counts'][k] for k in ('problems', 'missing_inputs', 'questions'))
                        if overview['counts_complete'] else None)
         roles = {m['original']: m['role'] for m in meta.get('materials', [])}

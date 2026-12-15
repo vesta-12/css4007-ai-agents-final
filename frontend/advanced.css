@@ -38,6 +38,7 @@
 .finding>summary::-webkit-details-marker{display:none}
 .finding>summary:before{content:"";flex:none;width:6px;height:6px;border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(-45deg);color:var(--gray);margin:0 3px 1px 1px}
 .finding[open]>summary:before{transform:rotate(45deg)}
+.observation summary small{display:block;margin-top:4px}
 .finding>summary small{line-height:1.5;margin-top:4px}
 .finding .case-plan,.finding>p,.finding blockquote,.finding>details{margin-left:22px}
 .draft-actions{padding:13px 0;border-block:1px solid var(--line);font-size:14px}

@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from html import escape
 
 from archive_replay import restore
-from action_plans import plans_for_record
+from action_plans import grouped_plans, plans_for_record
 from case_overview import build_overview
 from case_tools import fingerprint
 from evidence_audit import seal_references
@@ -30,6 +30,32 @@ def timestamp(value):
         return datetime.fromtimestamp(value, timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
     except (ValueError, TypeError, OverflowError, OSError):
         return 'Дата не сохранена'
+
+
+def consolidate_sections(sections, findings):
+    """Fold only after validation. Indices still point to the original run."""
+    originals = {(s['run_id'], i): f for s in sections for i, f in enumerate(s['findings'])}
+    plans = grouped_plans(findings, [p for s in sections for p in s.get('next_steps', [])])
+    folded = set()
+    for group in findings:
+        members = group['members']
+        if len(members) < 2:
+            continue
+        ids = [(m['run_id'], m['index']) for m in members]
+        parts = [originals[key] for key in ids]
+        first = parts[0]
+        folded.update(ids[1:])
+        first['references'] = list(dict.fromkeys(ref for part in parts for ref in part['references']))
+        first['checks'] = list(dict.fromkeys(m['mode'] for m in members))
+        first['locations'] = list(dict.fromkeys(
+            f"{m['file']}:{m['line']}" + (f" · {m['column']}" if m.get('column') else '')
+            for m in members if m.get('file')))
+        first['impact'] = ' '.join(dict.fromkeys(p['impact'] for p in parts if p.get('impact')))
+        first['details'] = [p for p in parts[1:] if p.get('key') and p.get('key') != first.get('key')]
+    for section in sections:
+        rid = section['run_id']
+        section['findings'] = [f for i, f in enumerate(section['findings']) if (rid, i) not in folded]
+        section['next_steps'] = [p for p in plans if p['run_id'] == rid]
 
 
 def assemble(run, name, records, overview):
@@ -134,7 +160,7 @@ def assemble(run, name, records, overview):
                 for item in outcome.get('recommendations', []):
                     section['findings'].append(dict(title=item['title'], status=(
                         'data_issue' if item.get('reason') in DATA_ERRORS else
-                        'missing_input' if item.get('reason') in ('missing_or_ambiguous_confirmation','incomplete_target_key') else 'ambiguous'), text=item['action'],
+                        'missing_input' if item.get('reason') in ('missing_or_ambiguous_confirmation','incomplete_target_key','unconfirmed_existing_value') else 'ambiguous'), text=item['action'],
                         key=item.get('key'), before=item.get('before'), source_value=item.get('source_value'),
                         action='', question='', proposal='', references=citations(item)))
                 for change in outcome['changes']:
@@ -161,6 +187,7 @@ def assemble(run, name, records, overview):
                            limitations=['Выводы исключены: не удалось подтвердить источники или воспроизвести результат. Повторите проверку в ОТК.'])
             record['state'] = 'failed'
     summary = build_overview(run.case_id, counted, overview['capabilities'])
+    consolidate_sections(report['sections'], summary['findings'])
     report.update(status=summary['status'], counts=summary['counts'], metrics=summary['metrics'],
                   counts_complete=summary['counts_complete'], pending_review_count=summary['pending_review_count'], notes=summary['notes'])
     # Invalid sections must not leave orphan citations containing withheld text.
@@ -255,9 +282,13 @@ def render_html(report, manifest=None):
             body += para('Содержательные выводы этого запуска не включены. Более старый успешный результат не подставляется вместо последней попытки.')
         for n, finding in enumerate(section['findings'],1):
             body += '<article><h4>'+str(n)+'. '+text(finding['title'])+'</h4>'+para(CHECKS.get(finding['status'],finding['status']), 'muted')
-            if finding.get('key'): body += para('Ключ записи: '+json.dumps(finding['key'],ensure_ascii=False))
+            if finding.get('checks'):
+                body += para(' · '.join(MODES[mode] for mode in finding['checks']), 'muted')
+                body += para('; '.join(finding['locations']), 'muted')
             body += para(finding['text'])+para(finding.get('impact'))
-            if finding.get('source_value') is not None: body += para('В таблице: '+json.dumps(finding.get('before'),ensure_ascii=False)+'; в источнике: '+json.dumps(finding['source_value'],ensure_ascii=False))
+            for detail in [finding, *finding.get('details', [])]:
+                if detail.get('key'): body += para('Ключ записи: '+json.dumps(detail['key'],ensure_ascii=False))
+                if detail.get('source_value') is not None: body += para('В таблице: '+json.dumps(detail.get('before'),ensure_ascii=False)+'; в источнике: '+json.dumps(detail['source_value'],ensure_ascii=False))
             if finding.get('action'): body += '<h5>Следующее действие</h5>'+para(finding['action'])
             if finding.get('question'): body += '<h5>Вопрос организатору</h5>'+para(finding['question'])
             if finding.get('proposal'): body += '<div class="notice"><h5>Предложение формулировки — не применено</h5>'+para(finding.get('target'))+para(finding['proposal'])+'</div>'

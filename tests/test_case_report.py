@@ -67,7 +67,13 @@ class CaseReportTests(unittest.TestCase):
         self.assertEqual(report['status'],'partial') # Documents have not run.
         self.assertEqual(report['sections'][0]['state'],'not_started')
         table=report['sections'][1]
-        self.assertEqual(len(table['findings']),11)
+        self.assertEqual(job['result']['outcome']['unresolved_count'], 11)
+        self.assertEqual(len(table['findings']), 9)  # one repeated key and one normalization dependency
+        self.assertEqual(len(table['next_steps']), 9)
+        self.assertEqual(len(table['findings']), sum(report['counts'][k] for k in ('questions','missing_inputs','problems')))
+        key = next(f for f in table['findings'] if f['title'].startswith('Ключ повторяется'))
+        refs = [r['line'] for r in report['references'] if r['id'] in key['references']]
+        self.assertEqual(sorted(refs), [14, 15])
         self.assertEqual(table['drafts'][0]['decision'],'approved')
         self.assertTrue(report['references'])
         name,raw=restarted.case_report('volunteer_complex','Тестовый кейс')
@@ -75,6 +81,30 @@ class CaseReportTests(unittest.TestCase):
         self.assertNotIn(str(self.root),raw.decode())
         self.assertEqual(before,{str(p):(p.read_bytes(),p.stat().st_mtime_ns) for p in self.root.rglob('*') if p.is_file()})
         factory.assert_not_called()
+
+    def test_one_issue_across_document_table_and_archive_with_all_citations(self):
+        job = self.completed()
+        document = self.document()
+        run = document['run']
+        check = document['result']['outcome']['document_checks'][0]
+        def cite(name, line):
+            return dict(file=name, line=line, quote=run.raw[name].decode().splitlines()[line-1])
+        check.update(requirement='Уникальность volunteer_id, shift_id в assignments.csv',
+                     analysis='В таблице повтор ключа.', evidence=[cite('brief.md', 1), cite('assignments.csv', 14)])
+        self.service.persist(run.run_id)
+        service = ReviewService(Mock(side_effect=AssertionError('No model')), 'unused')
+        overview = service.overview(run.case_id)
+        report = self.report(service=service)
+        self.assertEqual(report['counts'], overview['counts'])
+        self.assertEqual(len(overview['findings']), 9)
+        self.assertEqual(len(overview['next_steps']), 9)
+        self.assertEqual(sum(len(s['next_steps']) for s in report['sections']), 9)
+        merged = report['sections'][0]['findings'][0]
+        self.assertEqual(merged['checks'], ['documents','tables'])
+        self.assertEqual({(r['file'],r['line']) for r in report['references'] if r['id'] in merged['references']},
+                         {('brief.md',1), ('assignments.csv',14), ('assignments.csv',15)})
+        self.assertNotIn('Ключ повторяется в целевой таблице', render_html(report))
+        self.assertEqual(len(service.get(job['run_id'])['result']['outcome']['recommendations']), 11)
 
     def test_document_quotes_questions_proposals_and_coverage(self):
         self.document();report=self.report();section=report['sections'][0]

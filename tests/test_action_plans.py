@@ -108,13 +108,18 @@ class ActionPlanTests(unittest.TestCase):
         self.assertEqual(service.get(job['run_id'])['next_steps']['items'],[])
         self.assertEqual(service.overview('new_domain')['next_steps'],[])
 
-    def test_report_and_overview_use_same_requests_as_detail(self):
+    def test_report_and_overview_consolidate_only_the_repeated_key(self):
         service,job=self.complete();items=job['next_steps']['items']
         overview=service.overview('new_domain')
-        self.assertEqual(overview['next_steps'],items)
+        self.assertEqual((len(items), len(overview['next_steps'])), (8, 7))
+        duplicate = self.by_key(overview['next_steps'], '008')
+        self.assertIn('строка 9', duplicate['request_text'])
+        self.assertIn('строка 10', duplicate['request_text'])
+        self.assertEqual([p for p in items if 'person="008"' not in p['context']],
+                         [p for p in overview['next_steps'] if p != duplicate])
         html=service.case_report('new_domain','Проверка')[1].decode()
         from html import unescape
-        for item in items:
+        for item in overview['next_steps']:
             self.assertIn(item['request_text'],unescape(html))
             self.assertIn(item['done_when'],unescape(html))
         self.assertIn('Черновик запроса — не отправлен',html)

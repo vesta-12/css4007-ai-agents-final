@@ -298,18 +298,20 @@ $('drawer').onclick=e=>{if(e.target===$('drawer')&&e.clientX<$('drawer').getBoun
 const rawDetails=(title,data)=>`<details><summary>${esc(title)}</summary><pre>${esc(JSON.stringify(data,null,2))}</pre></details>`;
 function showIssues(key,one){
   const items=one?[one]:overview.findings.filter(f=>f.group===key);
-  const groupsByTitle=new Map();
-  for(const f of items){
-    const key=f.mode==='tables'?f.title:f.run_id+'-'+f.index;
-    if(!groupsByTitle.has(key))groupsByTitle.set(key,[]);
-    groupsByTitle.get(key).push(f);
-  }
-  drawer(groups[key][0],[...groupsByTitle.values()].map((list,i)=>{
-    const f=list[0];
-    return `<details class="issue" ${i?'':'open'}><summary>${esc(f.title)}${list.length>1?' · '+list.length:''}</summary>
+  drawer(groups[key][0],items.map((f,i)=>{
+    const list=f.members||[f];
+    const targets=list.filter(m=>m.file&&m.line).map(m=>m.file+':'+m.line);
+    const label=[...new Set(targets)].join(', ');
+    const citations=refs(f.evidence);
+    const sources=f.evidence?.length>3?'<details class="issue-origins"><summary>Источники · '+f.evidence.length+'</summary>'+citations+'</details>':citations;
+    const links=list.map(item=>{
+      const name=modes[item.mode]+(item.file?' · '+item.file+':'+item.line:'');
+      return '<a class="inline" href="'+link('&run='+encodeURIComponent(item.run_id)+'&mode='+item.mode+'&index='+item.index)+'">'+esc(name)+' '+icon('arrow')+'</a>';
+    }).join('');
+    return `<details class="issue" ${i?'':'open'}><summary>${esc(f.title)}${label?'<span class="issue-location">'+esc(label)+'</span>':''}</summary>
       <p>${esc(f.text)}</p>${f.action?`<p><b>Что сделать</b><br>${esc(f.action)}</p>`:''}
-      ${refs(f.evidence)}
-      ${list.map((item,j)=>`<a class="inline" href="${link('&run='+item.run_id+'&mode='+item.mode+'&index='+item.index)}">${list.length===1?'Открыть в расширенном режиме':'Запись '+(j+1)+' в расширенном режиме'} ${icon('arrow')}</a>`).join('')}</details>`;
+      ${sources}
+      ${list.length>1?'<details class="issue-origins"><summary>Исходные наблюдения · '+list.length+'</summary>'+links+'</details>':links}</details>`;
   }).join('')||'Откройте расширенный режим для проверки полного списка.');
 }
 function showChanges(){

@@ -9,10 +9,50 @@ import json
 from archive_replay import restore
 from case_tools import fingerprint
 from evidence_audit import seal_references
+from finding_groups import distinct_refs
 
 
 def literal(value):
     return json.dumps(value, ensure_ascii=False)
+
+
+def grouped_plans(findings, plans):
+    """One task per case issue, built only from validated, available plans."""
+    lookup = {(p['run_id'], p['index']): p for p in plans}
+    result = []
+    for finding in findings:
+        parts = [lookup[(m['run_id'], m['index'])] for m in finding['members']
+                 if (m['run_id'], m['index']) in lookup]
+        if not parts:
+            continue
+        if len(parts) == 1:
+            result.append(parts[0])
+            continue
+        main = dict(parts[0])
+        def unique(field, separator):
+            return separator.join(dict.fromkeys(p[field] for p in parts if p.get(field)))
+        main['references'] = distinct_refs(r for p in parts for r in p['references'])
+        main['phase'] = min(p['phase'] for p in parts)
+        main['context'] = '; '.join(f"{ref['file']}, строка {ref['line']}" for ref in main['references']
+                                   if not ref['file'].startswith('_otk_'))
+        keys = list(dict.fromkeys(p['context'].partition('; ключ: ')[2] for p in parts if p['mode'] == 'tables'))
+        if len(keys) == 1 and keys[0]:
+            main['context'] += '; ключ: ' + keys[0]
+        main['owner'] = unique('owner', '; ')
+        main['needed'] = list(dict.fromkeys(v for p in parts for v in p['needed']))
+        main['dependency'] = unique('dependency', ' ')
+        # Preserve the specific instructions without concatenating repeated
+        # generic descriptions of the agent and verification in the UI.
+        if main['mode'] == 'documents':
+            main['needed'] = list(dict.fromkeys(main['needed'] + [
+                p['next_action'] for p in parts[1:] if p['mode'] == 'tables'
+                and p['next_action'] != main['next_action']]))
+        if main['request_text']:
+            main['request_text'] = '\n'.join(['Просьба уточнить замечание: ' + main['title'],
+                main['context'], main['next_action'], *main['needed'],
+                'Укажите основание решения. Если данных нет, сообщите об этом.'])
+        result.append(main)
+    return sorted(result, key=lambda p: (p['phase'], p['mode'], p['index']))
 
 
 def table_plan(item, profile):

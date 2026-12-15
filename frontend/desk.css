@@ -121,6 +121,10 @@ dialog[open]{display:flex;flex-direction:column}
 #drawer-content h3:first-child{margin-top:0}
 .issue,article{border-bottom:1px solid var(--line);padding:16px 0;margin:0}
 .issue summary{font-size:15px;font-weight:590}
+.issue-location{display:block;color:var(--gray);font-size:12px;font-weight:400;margin-top:4px;overflow-wrap:anywhere}
+.issue-origins{margin-top:14px}
+.issue-origins summary{font-size:13px;font-weight:500;color:var(--gray)}
+.issue .inline{overflow-wrap:anywhere}
 #drawer-content p{margin:11px 0}
 blockquote{background:var(--soft);border-radius:8px;padding:12px 14px;margin:10px 0;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
 .step{align-items:baseline;padding:8px 0}

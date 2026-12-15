@@ -123,16 +123,16 @@ class ReviewService:
                     'has_csv': bool(snapshot.csv_profiles),
                     'can_configure': not fixed and not snapshot.baseline and sum(n.lower().endswith('.csv') for n in snapshot.raw) >= 2}
             overview = build_overview(case_id, list(records.values()), caps)
-            from action_plans import plans_for_record
-            overview['next_steps'] = []
+            from action_plans import grouped_plans, plans_for_record
+            plans = []
             for review in overview['reviews']:
                 if review['state'] != 'finished': continue
                 record = records[review['run_id']]
                 if record.get('archived'):
                     record = self.archived(review['run_id'], mask_export=False)
                 plan = plans_for_record(record, snapshot)
-                overview['next_steps'].extend(plan['items'])
-            overview['next_steps'].sort(key=lambda p: (p['phase'], p['mode'], p['index']))
+                plans.extend(plan['items'])
+            overview['next_steps'] = grouped_plans(overview['findings'], plans)
             return overview
 
     def validated_report(self, case_id, name):

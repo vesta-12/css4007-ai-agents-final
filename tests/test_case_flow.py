@@ -226,7 +226,9 @@ class FlowTests(unittest.TestCase):
                      evidence=[dict(file=n, line=1, quote=self.materials[n].strip()) for n in ('brief.md','faq.md')])
         rec = {'run_id':run.run_id,'state':'finished','sources_current':True,
                'result':{'outcome':{'status':'needs_input','document_checks':[check]}}}
+        rec['result']['outcome']['document_checks'].append(check)
         groups = suggestions(run, rec)
+        self.assertEqual(len(groups), 1)
         self.assertEqual([o['label'] for o in groups[0]['options']],['17:00','19:00'])
         ids = [o['id'] for o in groups[0]['options']]
         copy_files = dict(run.raw)
