@@ -35,7 +35,7 @@ const stages={...modes, planning:'Изучаем состав кейса', inven
   correcting_analysis:'Уточняем спорные выводы',reasoning:'Выбираем следующее действие',checking:'Сверяем записи',
   retrying:'Повторяем запрос после временного сбоя',repairing:'Готовим исправленную копию',tool_complete:'Получен результат инструмента', discovering:'Изучаем файлы',
   finished:'Проверка завершена',failed:'Проверка прервана',running:'Идёт проверка',waiting:'Нужно подтверждение',
-  checked:'Проверено',needs_input:'Есть замечания',partial:'Проверка неполная',stale:'Версия изменилась',not_started:'Не запускалась'};
+  reviewed:'Проверка завершена',needs_attention:'Есть замечания',checked:'Проверено',needs_input:'Есть замечания',partial:'Проверка неполная',stale:'Версия изменилась',not_started:'Не запускалась'};
 const fmtDate=t=>t?new Date(t*1000).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
 const plural=(n,one,two,many)=> n+' '+(n%100>=11&&n%100<=14?many:n%10===1?one:n%10>=2&&n%10<=4?two:many);
 const fileCount=n=>plural(n,'файл','файла','файлов');
@@ -159,15 +159,15 @@ const internalFile=name=>['_otk_reconciliation.md','_otk_import_scope.md'].inclu
 const numberOfFiles=()=>info.materials.filter(f=>!internalFile(f.file)).length;
 const mapLink=()=>`<button class="plain" data-map>${icon('sliders')}${flow.state==='waiting'?'Изменить правило':'Настроить сверку'}</button>`;
 function waitView(){
-  const p=flow.suggestion,c=p.configuration;
+  const p=flow.suggestion,c=p.configuration, readOnly=flow.repairs===false;
   return `<div class="card"><h2>Использовать этот источник?</h2>
     ${p.hypothesis?'<p>Связь найдена по полям и описанию. Подтвердите, что этому источнику можно доверять. При сомнениях выберите «Без сверки».</p>':''}
-    <p>Заполнять только пропуски в <strong>${esc(c.target)}</strong> при единственном совпадении с <strong>${esc(c.source)}</strong>.</p>
-    <div class="mapping"><span>Из источника</span><span></span><span>В копию</span>
+    <p>${readOnly?'Только сверка, без изменений. Сравнить':'Заполнять только пропуски в'} <strong>${esc(c.target)}</strong> при единственном совпадении с <strong>${esc(c.source)}</strong>.</p>
+    <div class="mapping"><span>Из источника</span><span></span><span>${readOnly?'Для сверки':'В копию'}</span>
     <strong>${esc(c.source_value)}</strong>${icon('arrow')}<strong>${esc(c.target_value)}</strong></div>
     <p class="small">Ключ: ${c.key_pairs.map(k=>esc(k.target)).join(' + ')} · Значения: ${c.allowed_values?c.allowed_values.map(esc).join(', '):'числовая цена'}</p>
-    <p>${plural(p.repairable_now,'правка доступна','правки доступны','правок доступно')} сразу · ${p.needs_decision} на уточнении</p>
-    ${c.trim_column?`<p class="small">Убирать внешние пробелы в ${esc(c.trim_column)} только без конфликтов.</p>`:''}
+    <p>${readOnly?'Исправления отключены':plural(p.repairable_now,'правка доступна','правки доступны','правок доступно')+' сразу'} · ${p.needs_decision} на уточнении</p>
+    ${!readOnly&&c.trim_column?`<p class="small">Убирать внешние пробелы в ${esc(c.trim_column)} только без конфликтов.</p>`:''}
     <details><summary>Поля и основания</summary>${c.key_pairs.map(k=>`<p>${esc(k.source)} → ${esc(k.target)}</p>`).join('')}${refs(p.evidence)}</details>
     <div class="actions"><button class="primary" id="confirm">Подтвердить и продолжить</button><button class="plain" id="skip">Без сверки</button></div></div>
     <div class="actions">${mapLink()}${eventsLink}</div>`;
@@ -227,7 +227,7 @@ function paint(){
       ${deadline.options.map(o=>`<button class="button" data-time="${o.id}" data-index="${deadline.index}" aria-pressed="${picked===o.id}">${esc(o.label)}</button>`).join('')}
       ${picked?'<button class="plain" data-time="" data-index="'+deadline.index+'">Отменить</button>':'<small>Выберите время для копии</small>'}</div>`:''}
     ${changes?row('edit',pending?'Исправления в копии':'Принятые исправления','id="diff"',changes):''}
-    ${texts.length?row('file',choices.size?'Текстовые правки · выбрано '+choices.size:'Предложения по тексту','id="texts"',texts.length):''}
+    ${texts.length?row('file',choices.size?'Текстовые правки · выбрано '+choices.size:'Предложения по тексту','id="texts"',choices.size?'':texts.length):''}
     <div class="actions">
       ${exportable&&editCount?`<button class="${choices.size?'primary':'button'}" id="recheck">${icon('retry')}Проверить копию</button>`:''}
       ${exportable?`<button id="zip" class="${choices.size?'button':'primary'}">${icon('download')}${pending||choices.size?'Принять и скачать ZIP':partial||count?'Скачать рабочий ZIP':'Скачать кейс'}</button>`:''}
@@ -255,22 +255,41 @@ async function refresh(){
     choices=new Map(saved.filter(([i,k])=>(bundle.text_groups||[]).some(g=>g.index===i&&g.options.some(o=>o.id===k))));
   }
   paint();
+  syncLivePanel();
   if(flow.state==='running'||overview.status==='running')updateTimer=setTimeout(poll,1100);
 }
 async function poll(){
   try{
     const latest=await api('/api/flow?case='+encodeURIComponent(id));
-    if(latest.state!=='running')return await refresh();
-    if(latest.detail!==flow.detail||latest.stage!==flow.stage){ flow=latest;paint(); }
-    else flow=latest;
+    if(latest.state!=='running'||latest.current_run!==flow.current_run||latest.stage!==flow.stage)return await refresh();
+    const changed=latest.detail!==flow.detail, newEvents=latest.event_count!==flow.event_count;
+    flow=latest;
+    if(changed)paint();
+    if(changed||newEvents)syncLivePanel();
     updateTimer=setTimeout(poll,1100);
   }catch(e){fail(e);}
 }
 
-function drawer(title,content){
-  $('drawer-title').textContent=title;$('drawer-content').innerHTML=content;
+let livePanel=null;
+function syncLivePanel(){
+  if(!$('drawer').open||!livePanel)return;
+  if(livePanel==='history')showHistory(true);
+  else showRun(livePanel,true);
+}
+function drawer(title,content,panel=null,preserve=false){
+  const body=$('drawer-content');
+  const keep=preserve&&panel===livePanel&&$('drawer').open;
+  const top=keep?body.scrollTop:0;
+  const opened=keep?[...body.querySelectorAll('details')].map(d=>d.open):[];
+  const focused=keep?[...body.querySelectorAll('summary')].indexOf(document.activeElement):-1;
+  $('drawer-title').textContent=title;body.innerHTML=content;
+  livePanel=panel;
   if(!$('drawer').open)$('drawer').showModal();
-  $('drawer-content').scrollTop=0;
+  if(keep){
+    body.querySelectorAll('details').forEach((d,i)=>{if(opened[i])d.open=true;});
+    if(focused>=0)body.querySelectorAll('summary')[focused]?.focus({preventScroll:true});
+  }
+  body.scrollTop=top;
   return ++drawerToken;
 }
 $('close').onclick=()=>$('drawer').close();
@@ -299,7 +318,7 @@ function showChanges(){
     ${c.source?`<p>Источник: ${sourceButton(c.source)}</p>`:''}
     <details><summary>Основание</summary>${refs(c.evidence)}</details></article>`).join('')+`<a class="inline" href="${link('&mode=tables')}">Черновики в расширенном режиме ${icon('arrow')}</a>`);
 }
-function showHistory(){
+function showHistory(preserve=false){
   const h=overview.history.slice();
   if(flow.current_run&&!h.some(r=>r.run_id===flow.current_run))h.unshift({run_id:flow.current_run,mode:flow.stage,state:'running'});
   const current=new Set([...overview.reviews.map(r=>r.run_id),flow.current_run].filter(Boolean));
@@ -310,6 +329,7 @@ function showHistory(){
     return row('clock',modes[r.mode]+' · '+state,'data-run="'+esc(r.run_id)+'"',fmtDate(r.created_at));
   };
   const steps=flow.steps||[];
+  const profiles=steps.find(s=>s.stage==='inventory')?.csv_profiles||[];
   drawer('Как проходила проверка',`
     ${steps.length?`<h3>Последний маршрут · LangGraph</h3>
       ${steps.map(s=>{
@@ -319,13 +339,13 @@ function showHistory(){
         return rawDetails(detail?label+' · '+detail:label,s);
       }).join('')}`:''}
     ${flow.state==='running'||flow.state==='waiting'?'<p class="small">'+esc(stages[flow.detail]||stages[flow.state])+'</p>':''}
-    ${steps.find(s=>s.stage==='inventory')?.csv_profiles?.length?
-      '<h3>Исходные таблицы</h3>'+steps.find(s=>s.stage==='inventory').csv_profiles.map(p=>
+    ${profiles.length?
+      '<h3>Исходные таблицы</h3>'+profiles.map(p=>
         '<p><b>'+esc(p.file)+'</b><br><span class="small">'+(p.state==='invalid'?'Ошибка чтения':
         'Строк: '+p.rows+' · Столбцов: '+p.columns+' · Пустых ячеек: '+p.blanks+' · Повторов строк: '+p.repeats)+'</span></p>').join(''):''}
     <h3>Проверки в сводке</h3>
     ${h.filter(r=>current.has(r.run_id)).map(runRow).join('')||'<p class="small">Нет доступных запусков.</p>'}
-    ${previous.length?`<details><summary>Ранние запуски · ${previous.length}</summary>${previous.map(runRow).join('')}</details>`:''}`);
+    ${previous.length?`<details><summary>Ранние запуски · ${previous.length}</summary>${previous.map(runRow).join('')}</details>`:''}`,'history',preserve);
 }
 const stopLabels={model_finished:'Проверка завершена',step_limit:'Достигнут лимит шагов',tool_limit:'Достигнут лимит вызовов',
   repeated_tool_failure:'Инструмент повторно вернул ошибку',api_error:'Ошибка подключения к модели',
@@ -338,6 +358,7 @@ function toolSummary(step){
   if(step.tool==='list_materials'&&value.materials)return fileCount(value.materials.length)+' с учётом служебных';
   if(step.tool==='find_evidence')return [args.file_id,args.query].filter(Boolean).join(' · ');
   if(step.tool==='inspect_table'&&value.findings)return 'Версия '+value.revision+' · '+(value.findings_truncated?'не менее ':'')+plural(value.findings.length,'замечание','замечания','замечаний');
+  if(step.tool==='repair_table'&&value.diff?.length>1)return plural(value.diff.length,'правка','правки','правок')+' · '+value.diff[0].column;
   const change=value.diff?.[0];
   if(step.tool==='repair_table'&&change)return 'Строка '+change.line+' · '+change.column+': '+JSON.stringify(change.before)+' → '+JSON.stringify(change.after);
   return value.status||'';
@@ -350,8 +371,8 @@ function toolStep(step,index){
     <h3>Результат</h3><pre>${esc(JSON.stringify(step.result,null,2))}</pre>
     </details></div>`;
 }
-async function showRun(rid){
-  const seq=drawer('Ход проверки',spinner);
+async function showRun(rid,preserve=false){
+  const seq=preserve?++drawerToken:drawer('Ход проверки',spinner);
   const back='<button class="text-btn" data-back>← Все запуски</button>';
   try{
     const r=await api('/api/run?id='+encodeURIComponent(rid));
@@ -372,7 +393,7 @@ async function showRun(rid){
       ${events.length?rawDetails('Все события · '+events.length,events):''}
       ${r.state==='running'?`<button class="plain" data-run="${esc(rid)}">${icon('retry')}Обновить журнал</button>`:
         `<p class="small">${esc(stopLabels[result.stop_reason]||result.stop_reason||r.error||stages[r.state])}</p>`}
-      ${r.state==='finished'?`<a class="inline" href="${link('&run='+rid+'&mode='+r.mode)}">Полный результат в расширенном режиме ${icon('arrow')}</a>`:''}`);
+      ${r.state==='finished'?`<a class="inline" href="${link('&run='+rid+'&mode='+r.mode)}">Полный результат в расширенном режиме ${icon('arrow')}</a>`:''}`,rid,preserve);
   }catch(e){if(seq===drawerToken)drawer('Ход проверки',back+esc(e.message));}
 }
 $('drawer-content').onclick=e=>{
@@ -413,8 +434,27 @@ $('result').addEventListener('click',flag(async e=>{
       location.assign(desk(copy.id));return;
     }else if(b.id==='zip'){
       const response=await request('/api/package',selection);
-      const a=document.createElement('a');a.href=URL.createObjectURL(await response.blob());
-      a.download='ОТК — '+info.name+'.zip';a.click();sessionStorage.setItem('otk-edits-'+id,JSON.stringify([...choices]));setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      if(!response.headers.get('content-type')?.includes('application/zip'))throw Error('Сервер не вернул ZIP. Повторите скачивание.');
+      const blob=await response.blob();
+      if(!blob.size)throw Error('Архив пуст. Повторите скачивание.');
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);
+      a.download='ОТК — '+info.name+'.zip';
+      document.body.append(a);
+      a.click();
+      a.remove();
+      sessionStorage.setItem('otk-edits-'+id,JSON.stringify([...choices]));
+      // Keep an explicit download link if the browser blocks automatic saves.
+      // The link points to the exact approved bytes, never a second model run.
+      const note=document.createElement('div');
+      note.setAttribute('role','status');
+      note.className='notice';
+      a.textContent='Скачать ещё раз';
+      a.style.textDecoration='underline';
+      note.append('ZIP готов.',a);
+      setTimeout(()=>{URL.revokeObjectURL(a.href);note.remove();},60000);
+      try{await refresh();}finally{$('zip')?.parentElement.after(note);}
+      return;
     }else if(b.id==='run'){
       await api('/api/flow/start',{case_id:id,allow_repairs:$('repairs').checked,focused_retry:overview.reviews.some(r=>r.state==='failed'||r.status==='partial'||r.status==='failed')});
     }else{
