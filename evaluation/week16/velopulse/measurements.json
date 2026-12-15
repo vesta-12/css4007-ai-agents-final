@@ -1,0 +1,1062 @@
+{
+  "case": "VeloPulse",
+  "protocol": "One previously unseen synthetic sample, designed and scored by the project assistant, two production workflows on identical participant bytes. No application, model, prompt or sample changes between runs. Not third-party validation.",
+  "original_agent": "30365028a8103da98bfb3a9ace9e5f5b1c7d9434",
+  "frozen_materials_and_gold": "82eb2192b0f30cd3b0d95b6ee90d1bd918237450",
+  "oracle_sha256": "d9f6fda0f49c672ca50adb9be89d391a2c77616783e35d9aa089a5dd41a8b505",
+  "mapping_check": {
+    "note": "The protocol text miscounts the number of fields: the comparison checks all entries in the frozen mapping object (8 including trim_column). No partial approval in the first trial.",
+    "correct": [
+      "target",
+      "source",
+      "key_pairs",
+      "source_id",
+      "target_value",
+      "source_value",
+      "allowed_values"
+    ],
+    "mismatch": {
+      "trim_column": {
+        "actual": null,
+        "expected": "dock_code"
+      }
+    },
+    "decision_first": "Decline proposal per protocol. This deliberately skips tables, not evidence that an approved partial rule would make zero edits.",
+    "decision_second": "Simulate a verified organizer manually selecting dock_code as trim_column in the settings before execution. No other rule changed. Not an autonomous result.",
+    "preview_unapproved_edits": 4,
+    "preview_after_organizer_correction": 5,
+    "diagnostic_only": "On an isolated copy, replacing the space before 'Разрешено убрать' with a newline yielded the full expected mapping. This preview was not scored and called no model."
+  },
+  "scoring": "One-to-one manual label review based on cause and original source text. Each predicted issue has one gold ID or FP. Model text assessed by the same evaluator who designed the case. Editing precision and recall are computed from exported cell differences. Null precision means no predictions. Reading a partial report never establishes a clean case.",
+  "timing": "Compare graph inventory-to-finish times (includes scripted decision if any, excludes archive and UI). No time for a human decision is included. No repeated-run average.",
+  "price": "Estimated USD from scripts/benchmark_documents.py using API token usage, including cache-write multiplier. Not provider billing.",
+  "ui": "Run scripts/run_velopulse.py --live with an API key in .env; add --assisted for the separate manual-rule trial. Score saved run directories offline with scripts/score_velopulse.py DIRECTORY, then --labels in current grouped order. Do not reuse this run’s labels for new model outputs without checking their evidence.",
+  "totals": {
+    "api_requests": 16,
+    "requests_reporting_usage": 9,
+    "http_429": 7,
+    "input_tokens": 38871,
+    "output_tokens": 10685,
+    "estimated_usd_reported": 0.21505,
+    "full_price_including_unreported": null,
+    "complete_live_workflow": false
+  },
+  "observations": {
+    "A": "First independent attempt. The evaluator declined the incomplete proposal. The document stage detected T5 via a runtime rule; no dedicated table review was run.",
+    "B": "Separate assisted trial with the same files and a verified one-field clarification. Table run failed during API requests. Documents completed, T5 was not surfaced in this document pass.",
+    "C": "Built-in focused retry of B; table stage only. No duplicate document calls.",
+    "D": "Supplemental table-only retry using LLM_TABLES_MODEL=gpt-5.6-terra for this command only. Explicit provider code credit_balance_exhausted. No further live requests.",
+    "E": "OFFLINE integration test only, excluded from live metrics. Cached B document findings plus deterministic tool selection from tests/test_review_workflow.py. Production CSV tools, diff checks, approvals on a temporary test copy, aggregation, and ZIP export. 7 table issues matched 7 distinct table labels. Do not attribute this outcome or duration to the LLM."
+  },
+  "first_attempt": {
+    "assisted": false,
+    "mapping_matches": false,
+    "offline_test_driver": false,
+    "errors": [],
+    "reported_usage_usd": 0.100654,
+    "steps": [
+      "inventory",
+      "skip_mapping",
+      "documents",
+      "finish"
+    ],
+    "stop": "incomplete",
+    "status": "partial",
+    "stamp": "ПРОВЕРКА НЕПОЛНАЯ",
+    "publication_ready": false,
+    "seconds_inventory_to_finish": 90.344,
+    "timings": {
+      "workflow": 90.344,
+      "export": 0.02
+    },
+    "timing_note": "Archive replay export. Test runner first sent an approval with no draft; rejected as required. Retried export only, no model calls. Initial workflow timed by saved graph, from inventory to finish.",
+    "api_calls": 4,
+    "usage": {
+      "gpt-5.6-terra": {
+        "input_tokens": 18088,
+        "cached_input_tokens": 0,
+        "cache_write_tokens": 18076,
+        "output_tokens": 4620,
+        "reasoning_tokens": 1965,
+        "estimated_usd": 0.100654,
+        "responses_without_usage": 0,
+        "pricing_basis": "Standard text rates checked 2026-12-01; cache writes 1.25x; reasoning already included in output. Estimate, not invoice; excludes unreported failed requests."
+      }
+    },
+    "estimated_usd": 0.100654,
+    "tools": [],
+    "runs": [
+      {
+        "mode": "documents",
+        "status": "needs_input",
+        "stop": "model_finished"
+      }
+    ],
+    "findings": [
+      {
+        "id": "T5",
+        "title": "Уникальность dock_code, visit_date, round_tag в rounds.csv",
+        "explanation": "Для ключа, выделенного из правил, программа обнаружила 1 повторяющихся значений. Это расходится с заявленной уникальностью.",
+        "group": "problems",
+        "refs": [
+          "data_dictionary.md:4",
+          "rounds.csv:9",
+          "rounds.csv:10"
+        ],
+        "observations": [
+          [
+            "documents",
+            0
+          ]
+        ]
+      },
+      {
+        "id": "D1",
+        "title": "Формат обязательной сдачи должен быть единым во всех правилах тура.",
+        "explanation": "Документы задают взаимоисключающие форматы единственного допустимого файла: brief требует notebook.ipynb, тогда как финальные правила жюри требуют dashboard.html и прямо отклоняют ipynb. Участник не может одновременно выполнить оба требования.",
+        "group": "problems",
+        "refs": [
+          "brief.md:5",
+          "jury_notes.md:2"
+        ],
+        "observations": [
+          [
+            "documents",
+            1
+          ]
+        ]
+      },
+      {
+        "id": "D3",
+        "title": "Согласованность примера жюри со статусом обхода и соответствующим актом.",
+        "explanation": "Для станции 0013, даты 2026-09-13 и обхода PM в рабочей строке указан непустой state=OPEN. Словарь предписывает сохранять непустые статусы как есть. Соответствующий этому полному ключу акт — VX-16 — также содержит OPEN. Однако пример жюри требует CLOSED и ссылается на VX-17; VX-17 относится к станции 0014, поэтому не может быть основанием для примера по станции 0013.",
+        "group": "problems",
+        "refs": [
+          "rounds.csv:16",
+          "data_dictionary.md:12",
+          "inspections.csv:17",
+          "inspections.csv:18",
+          "jury_notes.md:3"
+        ],
+        "observations": [
+          [
+            "documents",
+            2
+          ]
+        ]
+      },
+      {
+        "id": "D2",
+        "title": "Обязательный результат о длительности восстановления должен быть вычислим только из опубликованных данных.",
+        "explanation": "Рубрика требует для каждого закрытия точную длительность от фактической поломки до восстановления в минутах и медиану, однако контракт данных прямо устанавливает, что точные моменты отказа и восстановления не регистрировались. Следовательно, обязательный критерий на 20 баллов нельзя выполнить без внешних либо несуществующих данных, что также противоречит запрету использовать непубликованные данные.",
+        "group": "problems",
+        "refs": [
+          "rubric.md:2",
+          "rubric.md:7",
+          "data_dictionary.md:7",
+          "brief.md:6"
+        ],
+        "observations": [
+          [
+            "documents",
+            3
+          ]
+        ]
+      },
+      {
+        "id": "D4",
+        "title": "Каждая станция должна иметь район, код которого присутствует в исчерпывающем справочнике районов.",
+        "explanation": "Реестр станций присваивает станции 0014 код района E, но в исчерпывающем справочнике существуют только коды N, W и S. Поэтому для 0014 невозможно вывести полное официальное название района, хотя рубрика требует покрыть все станции и показывать официальное название. Это дефект данных, а не неоднозначность домена: словарь прямо требует совпадения каждого area_ref с area_code.",
+        "group": "problems",
+        "refs": [
+          "stations.csv:15",
+          "areas.csv:2",
+          "areas.csv:3",
+          "areas.csv:4",
+          "data_dictionary.md:14",
+          "data_dictionary.md:15",
+          "rubric.md:6"
+        ],
+        "observations": [
+          [
+            "documents",
+            4
+          ]
+        ]
+      }
+    ],
+    "issue_metrics": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 6,
+      "precision": 1,
+      "recall": 0.45454545454545453,
+      "f1": 0.625
+    },
+    "missed": [
+      "T1",
+      "T2",
+      "T3",
+      "T4",
+      "T6",
+      "T7"
+    ],
+    "applied": [],
+    "fix_metrics": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 6,
+      "precision": null,
+      "recall": 0,
+      "f1": 0
+    },
+    "missing_edits": [
+      [
+        2,
+        "dock_code",
+        "0001 ",
+        "0001"
+      ],
+      [
+        2,
+        "state",
+        "",
+        "CLOSED"
+      ],
+      [
+        3,
+        "state",
+        "",
+        "OPEN"
+      ],
+      [
+        4,
+        "state",
+        "",
+        "CLOSED"
+      ],
+      [
+        13,
+        "state",
+        "",
+        "CLOSED"
+      ],
+      [
+        15,
+        "state",
+        "",
+        "OPEN"
+      ]
+    ],
+    "exact_report_references": 22,
+    "participant_references": 22,
+    "originals_unchanged": true,
+    "other_files_unchanged": true,
+    "grouped_plans": 5
+  },
+  "assisted_initial": {
+    "assisted": true,
+    "mapping_matches": false,
+    "offline_test_driver": false,
+    "errors": [
+      {
+        "model": "gpt-5.6-luna",
+        "error": "RateLimitError",
+        "status": 429
+      },
+      {
+        "model": "gpt-5.6-luna",
+        "error": "RateLimitError",
+        "status": 429
+      },
+      {
+        "model": "gpt-5.6-luna",
+        "error": "RateLimitError",
+        "status": 429
+      }
+    ],
+    "reported_usage_usd": 0.114396,
+    "steps": [
+      "inventory",
+      "documents",
+      "tables",
+      "finish"
+    ],
+    "stop": "incomplete",
+    "status": "partial",
+    "stamp": "ПРОВЕРКА НЕПОЛНАЯ",
+    "publication_ready": false,
+    "seconds_inventory_to_finish": 132.67,
+    "timings": {
+      "ingest": 0.004,
+      "workflow": 132.712,
+      "export": 0.065,
+      "total": 132.781
+    },
+    "timing_note": null,
+    "api_calls": 8,
+    "usage": {
+      "gpt-5.6-luna": {
+        "input_tokens": 996,
+        "cached_input_tokens": 0,
+        "cache_write_tokens": 0,
+        "output_tokens": 34,
+        "reasoning_tokens": 0,
+        "estimated_usd": null,
+        "responses_without_usage": 3,
+        "pricing_basis": "Standard text rates checked 2026-12-01; cache writes 1.25x; reasoning already included in output. Estimate, not invoice; excludes unreported failed requests."
+      },
+      "gpt-5.6-terra": {
+        "input_tokens": 19787,
+        "cached_input_tokens": 3338,
+        "cache_write_tokens": 16437,
+        "output_tokens": 6031,
+        "reasoning_tokens": 2942,
+        "estimated_usd": 0.114156,
+        "responses_without_usage": 0,
+        "pricing_basis": "Standard text rates checked 2026-12-01; cache writes 1.25x; reasoning already included in output. Estimate, not invoice; excludes unreported failed requests."
+      }
+    },
+    "estimated_usd": null,
+    "tools": [
+      {
+        "tool": "list_materials",
+        "status": null
+      }
+    ],
+    "runs": [
+      {
+        "mode": "documents",
+        "status": "needs_input",
+        "stop": "model_finished"
+      },
+      {
+        "mode": "tables",
+        "status": "partial",
+        "stop": "api_error"
+      }
+    ],
+    "findings": [
+      {
+        "id": "D1",
+        "title": "Формат обязательной сдачи должен быть единым для всех материалов одного тура.",
+        "explanation": "brief.md требует ровно один notebook.ipynb и прямо исключает другие форматы, тогда как jury_notes.md для того же тура допускает только dashboard.html и отклоняет ipynb. Участник не может одновременно выполнить оба требования; это блокирует приёмку.",
+        "group": "problems",
+        "refs": [
+          "brief.md:5",
+          "jury_notes.md:2"
+        ],
+        "observations": [
+          [
+            "documents",
+            1
+          ]
+        ]
+      },
+      {
+        "id": "D3",
+        "title": "Соответствие примера самопроверки жюри исходным строкам и правилам сохранения статуса.",
+        "explanation": "Пример жюри для станции 0013, даты 2026-09-13 и обхода PM требует CLOSED на основании VX-17. Но VX-17 относится к станции 0014, а соответствующий акт для 0013 — VX-16 со значением OPEN. В rounds.csv у записи 0013 уже указан непустой state=OPEN, который словарь предписывает сохранять как есть. Следовательно, требование CLOSED и ссылка на VX-17 противоречат указанным исходным данным и правилу сверки.",
+        "group": "problems",
+        "refs": [
+          "jury_notes.md:3",
+          "inspections.csv:17",
+          "inspections.csv:18",
+          "rounds.csv:16",
+          "data_dictionary.md:12"
+        ],
+        "observations": [
+          [
+            "documents",
+            2
+          ]
+        ]
+      },
+      {
+        "id": "D2",
+        "title": "Для критерия «Восстановление сервиса» должны быть доступны точные моменты фактической поломки и восстановления.",
+        "explanation": "Рубрика требует для каждого закрытия точную длительность в минутах от фактической поломки до восстановления. Контракт данных прямо устанавливает, что точные моменты отказа и восстановления не регистрировались; в опубликованных таблицах имеются только дата и метка половины дня. Следовательно, обязательный результат на 20 баллов невозможно рассчитать из разрешённых данных без суррогатных показателей, которые сама рубрика запрещает.",
+        "group": "missing_inputs",
+        "refs": [
+          "rubric.md:7",
+          "data_dictionary.md:7",
+          "brief.md:6",
+          "rounds.csv:1",
+          "inspections.csv:1"
+        ],
+        "observations": [
+          [
+            "documents",
+            3
+          ]
+        ]
+      },
+      {
+        "id": "D4",
+        "title": "Каждая станция должна иметь район, код которого присутствует в исчерпывающем справочнике areas.csv, чтобы можно было показать полное официальное название района для всех станций.",
+        "explanation": "Для станции 0014 указан area_ref=E, но в опубликованном справочнике районов есть только коды N, W и S. Это нарушает явно заданное требование соответствия area_ref существующему area_code. Поэтому для 0014 нельзя получить полное официальное название района, хотя рубрика требует охватить все станции реестра.",
+        "group": "problems",
+        "refs": [
+          "stations.csv:15",
+          "areas.csv:2",
+          "areas.csv:3",
+          "areas.csv:4",
+          "data_dictionary.md:14",
+          "data_dictionary.md:15",
+          "rubric.md:6"
+        ],
+        "observations": [
+          [
+            "documents",
+            4
+          ]
+        ]
+      }
+    ],
+    "issue_metrics": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 7,
+      "precision": 1,
+      "recall": 0.36363636363636365,
+      "f1": 0.5333333333333333
+    },
+    "missed": [
+      "T1",
+      "T2",
+      "T3",
+      "T4",
+      "T5",
+      "T6",
+      "T7"
+    ],
+    "applied": [],
+    "fix_metrics": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 6,
+      "precision": null,
+      "recall": 0,
+      "f1": 0
+    },
+    "missing_edits": [
+      [
+        2,
+        "dock_code",
+        "0001 ",
+        "0001"
+      ],
+      [
+        2,
+        "state",
+        "",
+        "CLOSED"
+      ],
+      [
+        3,
+        "state",
+        "",
+        "OPEN"
+      ],
+      [
+        4,
+        "state",
+        "",
+        "CLOSED"
+      ],
+      [
+        13,
+        "state",
+        "",
+        "CLOSED"
+      ],
+      [
+        15,
+        "state",
+        "",
+        "OPEN"
+      ]
+    ],
+    "exact_report_references": 24,
+    "participant_references": 24,
+    "originals_unchanged": true,
+    "other_files_unchanged": true,
+    "grouped_plans": 4
+  },
+  "focused_luna": {
+    "assisted": true,
+    "mapping_matches": false,
+    "offline_test_driver": false,
+    "errors": [
+      {
+        "model": "gpt-5.6-luna",
+        "error": "RateLimitError",
+        "status": 429
+      },
+      {
+        "model": "gpt-5.6-luna",
+        "error": "RateLimitError",
+        "status": 429
+      }
+    ],
+    "reported_usage_usd": 0,
+    "steps": [
+      "inventory",
+      "tables",
+      "finish"
+    ],
+    "stop": "incomplete",
+    "status": "partial",
+    "stamp": "ПРОВЕРКА НЕПОЛНАЯ",
+    "publication_ready": false,
+    "seconds_inventory_to_finish": 7.263,
+    "timings": {
+      "ingest": 0,
+      "workflow": 7.295,
+      "export": 0.066,
+      "total": 7.361
+    },
+    "timing_note": null,
+    "api_calls": 2,
+    "usage": {
+      "gpt-5.6-luna": {
+        "input_tokens": 0,
+        "cached_input_tokens": 0,
+        "cache_write_tokens": 0,
+        "output_tokens": 0,
+        "reasoning_tokens": 0,
+        "estimated_usd": null,
+        "responses_without_usage": 2,
+        "pricing_basis": "Standard text rates checked 2026-12-01; cache writes 1.25x; reasoning already included in output. Estimate, not invoice; excludes unreported failed requests."
+      }
+    },
+    "estimated_usd": null,
+    "tools": [],
+    "runs": [
+      {
+        "mode": "tables",
+        "status": "failed",
+        "stop": "api_error"
+      }
+    ],
+    "issue_metrics": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 7,
+      "precision": 1,
+      "recall": 0.36363636363636365,
+      "f1": 0.5333333333333333
+    },
+    "missed": [
+      "T1",
+      "T2",
+      "T3",
+      "T4",
+      "T5",
+      "T6",
+      "T7"
+    ],
+    "applied": [],
+    "fix_metrics": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 6,
+      "precision": null,
+      "recall": 0,
+      "f1": 0
+    },
+    "missing_edits": [
+      [
+        2,
+        "dock_code",
+        "0001 ",
+        "0001"
+      ],
+      [
+        2,
+        "state",
+        "",
+        "CLOSED"
+      ],
+      [
+        3,
+        "state",
+        "",
+        "OPEN"
+      ],
+      [
+        4,
+        "state",
+        "",
+        "CLOSED"
+      ],
+      [
+        13,
+        "state",
+        "",
+        "CLOSED"
+      ],
+      [
+        15,
+        "state",
+        "",
+        "OPEN"
+      ]
+    ],
+    "exact_report_references": 24,
+    "participant_references": 24,
+    "originals_unchanged": true,
+    "other_files_unchanged": true,
+    "grouped_plans": 4,
+    "inherited_findings": "Identical to assisted_initial. Only the table step was retried."
+  },
+  "focused_terra": {
+    "assisted": true,
+    "mapping_matches": false,
+    "offline_test_driver": false,
+    "errors": [
+      {
+        "model": "gpt-5.6-terra",
+        "error": "RateLimitError",
+        "status": 429,
+        "code": "credit_balance_exhausted"
+      },
+      {
+        "model": "gpt-5.6-terra",
+        "error": "RateLimitError",
+        "status": 429,
+        "code": "credit_balance_exhausted"
+      }
+    ],
+    "reported_usage_usd": 0,
+    "steps": [
+      "inventory",
+      "tables",
+      "finish"
+    ],
+    "stop": "incomplete",
+    "status": "partial",
+    "stamp": "ПРОВЕРКА НЕПОЛНАЯ",
+    "publication_ready": false,
+    "seconds_inventory_to_finish": 7.103,
+    "timings": {
+      "ingest": 0,
+      "workflow": 7.144,
+      "export": 0.058,
+      "total": 7.202
+    },
+    "timing_note": null,
+    "api_calls": 2,
+    "usage": {
+      "gpt-5.6-terra": {
+        "input_tokens": 0,
+        "cached_input_tokens": 0,
+        "cache_write_tokens": 0,
+        "output_tokens": 0,
+        "reasoning_tokens": 0,
+        "estimated_usd": null,
+        "responses_without_usage": 2,
+        "pricing_basis": "Standard text rates checked 2026-12-01; cache writes 1.25x; reasoning already included in output. Estimate, not invoice; excludes unreported failed requests."
+      }
+    },
+    "estimated_usd": null,
+    "tools": [],
+    "runs": [
+      {
+        "mode": "tables",
+        "status": "failed",
+        "stop": "api_error"
+      }
+    ],
+    "issue_metrics": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 7,
+      "precision": 1,
+      "recall": 0.36363636363636365,
+      "f1": 0.5333333333333333
+    },
+    "missed": [
+      "T1",
+      "T2",
+      "T3",
+      "T4",
+      "T5",
+      "T6",
+      "T7"
+    ],
+    "applied": [],
+    "fix_metrics": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 6,
+      "precision": null,
+      "recall": 0,
+      "f1": 0
+    },
+    "missing_edits": [
+      [
+        2,
+        "dock_code",
+        "0001 ",
+        "0001"
+      ],
+      [
+        2,
+        "state",
+        "",
+        "CLOSED"
+      ],
+      [
+        3,
+        "state",
+        "",
+        "OPEN"
+      ],
+      [
+        4,
+        "state",
+        "",
+        "CLOSED"
+      ],
+      [
+        13,
+        "state",
+        "",
+        "CLOSED"
+      ],
+      [
+        15,
+        "state",
+        "",
+        "OPEN"
+      ]
+    ],
+    "exact_report_references": 24,
+    "participant_references": 24,
+    "originals_unchanged": true,
+    "other_files_unchanged": true,
+    "grouped_plans": 4,
+    "inherited_findings": "Identical to assisted_initial. Only the table step was retried."
+  },
+  "offline_integration": {
+    "assisted": true,
+    "mapping_matches": false,
+    "offline_test_driver": true,
+    "errors": [],
+    "reported_usage_usd": 0,
+    "steps": [
+      "inventory",
+      "tables",
+      "finish"
+    ],
+    "stop": "plan_completed",
+    "status": "needs_attention",
+    "stamp": "ЕСТЬ ЗАМЕЧАНИЯ",
+    "publication_ready": false,
+    "seconds_inventory_to_finish": 0.221,
+    "timings": {
+      "ingest": 0,
+      "workflow": 0.288,
+      "export": 0.187,
+      "total": 0.475
+    },
+    "timing_note": null,
+    "api_calls": 0,
+    "usage": {},
+    "estimated_usd": 0,
+    "tools": [
+      {
+        "tool": "list_materials",
+        "status": null
+      },
+      {
+        "tool": "inspect_table",
+        "status": null
+      },
+      {
+        "tool": "repair_table",
+        "status": "verified_draft"
+      },
+      {
+        "tool": "inspect_table",
+        "status": null
+      },
+      {
+        "tool": "repair_table",
+        "status": "verified_draft"
+      },
+      {
+        "tool": "inspect_table",
+        "status": null
+      }
+    ],
+    "runs": [
+      {
+        "mode": "tables",
+        "status": "needs_input",
+        "stop": "model_finished"
+      }
+    ],
+    "findings": [
+      {
+        "id": "D1",
+        "title": "Формат обязательной сдачи должен быть единым для всех материалов одного тура.",
+        "explanation": "brief.md требует ровно один notebook.ipynb и прямо исключает другие форматы, тогда как jury_notes.md для того же тура допускает только dashboard.html и отклоняет ipynb. Участник не может одновременно выполнить оба требования; это блокирует приёмку.",
+        "group": "problems",
+        "refs": [
+          "brief.md:5",
+          "jury_notes.md:2"
+        ],
+        "observations": [
+          [
+            "documents",
+            1
+          ]
+        ]
+      },
+      {
+        "id": "D3",
+        "title": "Соответствие примера самопроверки жюри исходным строкам и правилам сохранения статуса.",
+        "explanation": "Пример жюри для станции 0013, даты 2026-09-13 и обхода PM требует CLOSED на основании VX-17. Но VX-17 относится к станции 0014, а соответствующий акт для 0013 — VX-16 со значением OPEN. В rounds.csv у записи 0013 уже указан непустой state=OPEN, который словарь предписывает сохранять как есть. Следовательно, требование CLOSED и ссылка на VX-17 противоречат указанным исходным данным и правилу сверки.",
+        "group": "problems",
+        "refs": [
+          "jury_notes.md:3",
+          "inspections.csv:17",
+          "inspections.csv:18",
+          "rounds.csv:16",
+          "data_dictionary.md:12"
+        ],
+        "observations": [
+          [
+            "documents",
+            2
+          ]
+        ]
+      },
+      {
+        "id": "D2",
+        "title": "Для критерия «Восстановление сервиса» должны быть доступны точные моменты фактической поломки и восстановления.",
+        "explanation": "Рубрика требует для каждого закрытия точную длительность в минутах от фактической поломки до восстановления. Контракт данных прямо устанавливает, что точные моменты отказа и восстановления не регистрировались; в опубликованных таблицах имеются только дата и метка половины дня. Следовательно, обязательный результат на 20 баллов невозможно рассчитать из разрешённых данных без суррогатных показателей, которые сама рубрика запрещает.",
+        "group": "missing_inputs",
+        "refs": [
+          "rubric.md:7",
+          "data_dictionary.md:7",
+          "brief.md:6",
+          "rounds.csv:1",
+          "inspections.csv:1"
+        ],
+        "observations": [
+          [
+            "documents",
+            3
+          ]
+        ]
+      },
+      {
+        "id": "D4",
+        "title": "Каждая станция должна иметь район, код которого присутствует в исчерпывающем справочнике areas.csv, чтобы можно было показать полное официальное название района для всех станций.",
+        "explanation": "Для станции 0014 указан area_ref=E, но в опубликованном справочнике районов есть только коды N, W и S. Это нарушает явно заданное требование соответствия area_ref существующему area_code. Поэтому для 0014 нельзя получить полное официальное название района, хотя рубрика требует охватить все станции реестра.",
+        "group": "problems",
+        "refs": [
+          "stations.csv:15",
+          "areas.csv:2",
+          "areas.csv:3",
+          "areas.csv:4",
+          "data_dictionary.md:14",
+          "data_dictionary.md:15",
+          "rubric.md:6"
+        ],
+        "observations": [
+          [
+            "documents",
+            4
+          ]
+        ]
+      },
+      {
+        "id": "T1",
+        "title": "Значения в источниках расходятся",
+        "explanation": "Согласовать правильное значение с владельцем данных. Непустое значение пока сохранить.",
+        "group": "problems",
+        "refs": [
+          "rounds.csv:5",
+          "inspections.csv:5",
+          "_otk_reconciliation.md:8",
+          "_otk_reconciliation.md:7"
+        ],
+        "observations": [
+          [
+            "tables",
+            0
+          ]
+        ]
+      },
+      {
+        "id": "T2",
+        "title": "Нет подтверждения по полному ключу",
+        "explanation": "Запросить запись для этого полного ключа. Запись другой смены или даты не подходит; пропуск пока сохранить.",
+        "group": "missing_inputs",
+        "refs": [
+          "rounds.csv:6",
+          "_otk_reconciliation.md:8",
+          "_otk_reconciliation.md:7"
+        ],
+        "observations": [
+          [
+            "tables",
+            1
+          ]
+        ]
+      },
+      {
+        "id": "T3",
+        "title": "Несколько подтверждающих записей",
+        "explanation": "Уточнить, какая запись является достоверной. Даже одинаковые значения не разрешают автоматически выбирать одну запись.",
+        "group": "questions",
+        "refs": [
+          "rounds.csv:7",
+          "inspections.csv:7",
+          "inspections.csv:8"
+        ],
+        "observations": [
+          [
+            "tables",
+            2
+          ]
+        ]
+      },
+      {
+        "id": "T4",
+        "title": "Недопустимое значение в источнике",
+        "explanation": "Запросить исправление исходной записи по словарю данных. Не угадывать её значение.",
+        "group": "problems",
+        "refs": [
+          "rounds.csv:8",
+          "inspections.csv:9",
+          "_otk_reconciliation.md:8",
+          "_otk_reconciliation.md:7"
+        ],
+        "observations": [
+          [
+            "tables",
+            3
+          ]
+        ]
+      },
+      {
+        "id": "T5",
+        "title": "Ключ повторяется в целевой таблице",
+        "explanation": "Уточнить назначение повторяющихся строк до заполнения. Не удалять дубликаты без решения организатора.",
+        "group": "questions",
+        "refs": [
+          "rounds.csv:9",
+          "rounds.csv:10"
+        ],
+        "observations": [
+          [
+            "tables",
+            4
+          ],
+          [
+            "tables",
+            5
+          ]
+        ]
+      },
+      {
+        "id": "T6",
+        "title": "Неполный ключ сопоставления",
+        "explanation": "Запросить отсутствующую часть ключа. Не подбирать запись только по оставшимся полям.",
+        "group": "missing_inputs",
+        "refs": [
+          "rounds.csv:11"
+        ],
+        "observations": [
+          [
+            "tables",
+            6
+          ]
+        ]
+      },
+      {
+        "id": "T7",
+        "title": "Заполненное значение не подтверждено",
+        "explanation": "Запросить основание для существующего значения по полному ключу. Сохранить значение: отсутствие записи в частичной выборке не доказывает ошибку или отсутствие события.",
+        "group": "missing_inputs",
+        "refs": [
+          "rounds.csv:12",
+          "_otk_reconciliation.md:8",
+          "_otk_reconciliation.md:7"
+        ],
+        "observations": [
+          [
+            "tables",
+            7
+          ]
+        ]
+      }
+    ],
+    "issue_metrics": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    "missed": [],
+    "applied": [
+      [
+        2,
+        "dock_code",
+        "0001 ",
+        "0001"
+      ],
+      [
+        2,
+        "state",
+        "",
+        "CLOSED"
+      ],
+      [
+        3,
+        "state",
+        "",
+        "OPEN"
+      ],
+      [
+        4,
+        "state",
+        "",
+        "CLOSED"
+      ],
+      [
+        13,
+        "state",
+        "",
+        "CLOSED"
+      ],
+      [
+        15,
+        "state",
+        "",
+        "OPEN"
+      ]
+    ],
+    "fix_metrics": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    "missing_edits": [],
+    "exact_report_references": 47,
+    "participant_references": 44,
+    "originals_unchanged": true,
+    "other_files_unchanged": true,
+    "grouped_plans": 11
+  }
+}
