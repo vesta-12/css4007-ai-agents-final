@@ -20,11 +20,12 @@ import bondscope
 import evidence
 from review_service import ReviewService
 from case_tools import CaseRun
-from case_ingest import import_case, case_metadata, MAX_TOTAL
+from case_ingest import import_case, case_metadata, MAX_TOTAL, unpack_materials
 from case_profiles import reconciliation_profile
 from reconciliation_config import settings as reconciliation_settings, preview as reconciliation_preview
 
-ASSETS = {"/run-progress.js": ("run-progress.js", "text/javascript"), "/mapping.js": ("mapping.js", "text/javascript"), "/workspace.js": ("workspace.js", "text/javascript"), "/mark.svg": ("mark.svg", "image/svg+xml"), "/": ("index.html", "text/html"), "/inbox.css": ("inbox.css", "text/css"),
+ASSETS = {"/desk.js": ("desk.js", "text/javascript"), "/desk.css": ("desk.css", "text/css"),
+          "/": ("desk.html", "text/html"), "/run-progress.js": ("run-progress.js", "text/javascript"), "/mapping.js": ("mapping.js", "text/javascript"), "/workspace.js": ("workspace.js", "text/javascript"), "/mark.svg": ("mark.svg", "image/svg+xml"), "/workspace": ("index.html", "text/html"), "/inbox.css": ("inbox.css", "text/css"),
           "/inbox.js": ("inbox.js", "text/javascript")}
 REVIEW_LOCK = threading.Lock()
 CASE_NAMES = {"femtech_buildathon": "WWAI · FemTech Buildathon", "decentrathon_support": "Decentrathon · Support Copilot", "shift_planner_control": "ShiftPlanner · согласованный вариант", "shift_planner": "ShiftPlanner · условия и данные", "bondscope": "BondScope", "volunteer_shifts": "Волонтёрские смены",
@@ -103,6 +104,16 @@ class Inbox(BaseHTTPRequestHandler):
                 return self.json(200, self.server.symbols)
             params = parse_qs(url.query)
             case_id = params.get("case", [bondscope.CASE])[0]
+            if url.path == "/api/flow":
+                return self.json(200, self.server.flows.status(case_id))
+            if url.path == "/api/desk":
+                from case_package import offer
+                with self.server.reviews.lock:
+                    overview = self.server.reviews.overview(case_id)
+                    run = CaseRun(case_id)
+                    package = offer(self.server.reviews, run, overview)
+                    return self.json(200, dict(overview=overview, package=package,
+                                               flow=self.server.flows.status(case_id)))
             if url.path == "/api/cases":
                 cases = []
                 for folder in sorted((bondscope.ROOT / "cases").iterdir()):
@@ -112,7 +123,7 @@ class Inbox(BaseHTTPRequestHandler):
                         bondscope.list_materials(folder.name)
                     except ValueError:
                         continue
-                    cases.append({"id": folder.name, "name": case_metadata(bondscope.ROOT, folder.name).get('name', CASE_NAMES.get(folder.name, folder.name))})
+                    cases.append({"id": folder.name, "added": folder.stat().st_mtime, "name": case_metadata(bondscope.ROOT, folder.name).get('name', CASE_NAMES.get(folder.name, folder.name))})
                 return self.json(200, {"cases": cases})
             if url.path == "/api/reconciliation":
                 return self.json(200, reconciliation_settings(bondscope.ROOT, case_id))
@@ -168,7 +179,7 @@ class Inbox(BaseHTTPRequestHandler):
         self.json(404, {"error": "Не найдено."})
 
     def do_POST(self):
-        if self.path not in ("/api/review", "/api/runs/start", "/api/draft/decision", '/api/cases/import', '/api/reconciliation/preview', '/api/reconciliation/save'):
+        if self.path not in ("/api/flow/start", "/api/flow/resume", "/api/package", "/api/unpack", "/api/review", "/api/runs/start", "/api/draft/decision", '/api/cases/import', '/api/reconciliation/preview', '/api/reconciliation/save'):
             return self.json(404, {"error": "Не найдено."})
         host = self.headers.get("Host")
         if (host not in self.allowed_hosts() or self.headers.get("Origin") != f"http://{host}"
@@ -177,12 +188,33 @@ class Inbox(BaseHTTPRequestHandler):
         if self.path != "/api/review":
             try:
                 length = int(self.headers.get("Content-Length", "0"))
-                limit = MAX_TOTAL * 4 // 3 + 200000 if self.path == '/api/cases/import' else 20000 if self.path.startswith('/api/reconciliation/') else 4096
+                limit = MAX_TOTAL * 4 // 3 + 200000 if self.path in ('/api/cases/import','/api/unpack') else 20000 if self.path.startswith('/api/reconciliation/') else 4096
                 if not 0 < length <= limit or self.headers.get("Content-Type") != "application/json":
                     raise ValueError("Expected a small JSON request")
                 body = json.loads(self.rfile.read(length))
                 if not isinstance(body, dict):
                     raise ValueError("Expected JSON object")
+                if self.path == '/api/unpack':
+                    return self.json(200, unpack_materials(body))
+                if self.path in ('/api/flow/start', '/api/flow/resume'):
+                    if not (os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY")):
+                        return self.json(503, {"error": "Добавьте LLM_API_KEY в .env и перезапустите сервер."})
+                    if self.path.endswith('start'):
+                        return self.json(202, self.server.flows.start(**body))
+                    return self.json(202, self.server.flows.resume(**body))
+                if self.path == '/api/package':
+                    from case_package import package
+                    case_id = body.get('case_id')
+                    bondscope.list_materials(case_id)
+                    name = case_metadata(bondscope.ROOT, case_id).get('name', CASE_NAMES.get(case_id, case_id))
+                    data = package(self.server.reviews, name=name, **body)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/zip")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Disposition", 'attachment; filename="OTK.zip"')
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    return self.wfile.write(data)
                 if self.path == '/api/reconciliation/preview':
                     return self.json(200, reconciliation_preview(bondscope.ROOT, body))
                 if self.path == '/api/reconciliation/save':
@@ -225,7 +257,9 @@ if __name__ == "__main__":
     load_dotenv(bondscope.ROOT / ".env")
     with ThreadingHTTPServer(("127.0.0.1", args.port), Inbox) as server:
         server.symbols = local_symbols()
+        from case_flow import CaseFlow
         server.reviews = create_service()
+        server.flows = CaseFlow(server.reviews)
         print(f"ОТК.ai: http://127.0.0.1:{server.server_port}", flush=True)
         try:
             server.serve_forever()

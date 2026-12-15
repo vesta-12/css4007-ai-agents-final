@@ -160,9 +160,10 @@ async function render() {
     $("thread").innerHTML='<div class="titleline">'+fileIcon(state.file)+'<h1>'+esc(title(state.file))+'</h1></div><div class="meta">'+esc(state.file)+count+'</div>'+content;
     if(state.target){
       const ref=state.target;
-      if(ref.quote ? data.evidence.some(x=>x.line===ref.line && x.quote===ref.quote) : data.table?.some(x=>x.line===ref.line)){
+      if(ref.quote ? data.evidence.some(x=>x.line===ref.line && x.quote===ref.quote) : ref.fromDesk ? data.evidence.some(x=>x.line===ref.line) : data.table?.some(x=>x.line===ref.line)){
         const displayLine=data.table ? data.table.slice().reverse().find(r=>r.line<=ref.line)?.line : ref.line;
         const row=$("source-"+displayLine);
+        if(!row)throw Error("Не удалось открыть указанную строку.");
         row.classList.add("cited");
         row.focus({preventScroll:true});
         row.scrollIntoView({block:"center"});
@@ -204,9 +205,21 @@ async function start(){
     $("overview").onclick=()=>switchMode("overview");
     $("checks").onclick=async()=>{switchMode("checks");if(!state.busy)await restoreRun();};
     $("files").onclick=()=>switchMode("files");
-    const saved=sessionStorage.getItem("otk-case");
+    const route=new URLSearchParams(location.search);
+    const saved=route.get("case")||sessionStorage.getItem("otk-case");
     const initial=state.cases.find(c=>c.id===saved)||state.cases[0];
-    if(initial)await loadWorkspaceCase(initial.id);
+    if(initial){
+      await loadWorkspaceCase(initial.id);
+      if(route.has("run")) await openWorkspaceRun(route.get("run"),route.get("mode"),route.get("index")??undefined);
+      else if(route.has("file")){
+        const file=route.get("file"),line=Number(route.get("line"));
+        if(file&&Number.isInteger(line)&&line>0){
+          const version=route.get('sha256');
+          switchMode("files",file,{file,line,source_sha256:version,fromDesk:true});
+        }else switchMode("files",file||null);
+      }
+      else if(route.has("mapping")) await openMapping();
+    }
     else $("thread").textContent="Добавьте первый кейс, чтобы начать проверку.";
   } catch(err){$("thread").textContent="Не удалось открыть кейс. "+err.message;}
 }

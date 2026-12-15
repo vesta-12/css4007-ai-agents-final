@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ОТК.ai · Проверка кейсов</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/desk.css">
+  <script defer src="/desk.js"></script>
+</head>
+<body>
+<div id="layout">
+  <aside id="sidebar">
+    <a class="brand" href="/"><img src="/mark.svg" width="32" height="32" alt="">ОТК<span>.ai</span></a>
+    <a href="/" class="nav-link" id="new"><i data-icon="plus"></i>Новый кейс</a>
+    <label class="search"><i data-icon="search"></i><input id="search" type="search" placeholder="Найти кейс" aria-label="Найти кейс"><kbd>⌘ K</kbd></label>
+    <nav id="cases" aria-label="Кейсы"></nav>
+    <div class="profile"><span>СС</span><div>София Сербина<small>Организатор</small></div></div>
+  </aside>
+  <button id="shade" aria-label="Закрыть меню" hidden></button>
+  <div id="page">
+    <header><button id="menu" class="icon-btn" aria-label="Показать или скрыть кейсы" aria-controls="sidebar"><i data-icon="sidebar"></i></button>
+      <span class="crumb">Кейсы</span><i data-icon="right"></i><strong id="crumb">Новый кейс</strong>
+      <div id="top-actions"></div>
+    </header>
+    <main><div id="error" role="alert" hidden></div>
+      <section id="upload" hidden>
+        <h1>Новая проверка</h1>
+        <p class="lead">Соберите условия, критерии и данные кейса в одном месте.</p>
+        <button type="button" id="drop">
+          <span class="stack" aria-hidden="true"><span class="sheet left"></span><span class="sheet right"></span><span class="sheet front"><i data-icon="upload"></i></span></span>
+          <strong>Перетащите материалы сюда</strong>
+          <span class="hint">MD, TXT, CSV, DOCX или один ZIP · до 5 МБ</span>
+          <span class="button">Выбрать файлы</span>
+        </button>
+        <input type="file" multiple accept=".md,.txt,.docx,.csv,.zip" id="files" hidden>
+        <div id="selected" hidden>
+          <label for="name" class="caption">Название кейса</label>
+          <input id="name" type="text" maxlength="100" placeholder="Название кейса">
+          <div id="file-list"></div>
+        </div>
+        <div id="start-options">
+          <label class="check"><input type="checkbox" id="drafts" checked>Подготовить исправления в копии</label>
+          <button id="start" class="primary" disabled>Проверить кейс<i data-icon="arrow"></i></button>
+        </div>
+        <p class="small privacy"><i data-icon="lock"></i>Материалы отправятся модели только при запуске проверки.</p>
+      </section>
+      <section id="result" hidden></section>
+      <div class="splash" id="load" role="status"><i class="spinner"></i>Открываем рабочее пространство…</div>
+    </main>
+  </div>
+</div>
+<dialog id="drawer" aria-labelledby="drawer-title">
+  <div class="drawer-head"><h2 id="drawer-title"></h2><button class="icon-btn" id="close" aria-label="Закрыть"><i data-icon="close"></i></button></div>
+  <div id="drawer-content"></div>
+</dialog>
+</body>
+</html>

@@ -5,6 +5,7 @@ const importRoles={brief:'Условия',rubric:'Критерии',dictionary:'
 async function loadWorkspaceCase(id){
   state.info=await api('/api/case?case='+encodeURIComponent(id));
   state.job=null;state.runError=null;state.restoring=null;state.report=null;state.overview=null;state.overviewFilter='all';
+  $('desk-link').href='/?case='+encodeURIComponent(id);
   $('case-select').value=id;sessionStorage.setItem('otk-case',id);
   updateCaseMenu(state.cases);selectCaseCheck();
   $('case-crumb').textContent=state.info.name;$('total').textContent=names().length;
