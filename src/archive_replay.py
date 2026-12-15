@@ -15,10 +15,10 @@ def restore(record, *, require_export=True):
         raise ValueError('No completed exportable review')
     run = CaseRun(record['case_id'])
     version = record.get('reconciliation_version', 1)
-    if type(version) is not int or version not in (1, 2, 3):
+    if type(version) is not int or version not in (1, 2, 3, 4):
         raise ValueError('Unsupported reconciliation version')
     run.reconciliation_version = version
-    if ((not run.profile and run.case_id != 'attendance_demo') or record.get('source_hashes') !=
+    if ((not run.profile and not run.baseline) or record.get('source_hashes') !=
             {name: fingerprint(raw) for name, raw in run.raw.items()} or
             record.get('profile_hash') != fingerprint(json.dumps(
                 run.profile, sort_keys=True, ensure_ascii=False).encode())):

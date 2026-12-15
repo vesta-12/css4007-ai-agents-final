@@ -55,18 +55,22 @@ def build_overview(case_id, records, capabilities):
                 findings.append({'group': group, 'title': item.get('title', 'Запись требует проверки'),
                                  'text': item.get('action', ''), 'action': '', 'run_id': record['run_id'], 'mode': mode,
                                  'index': index, 'evidence': item.get('evidence', [])})
+    unmapped = capabilities.get('can_configure') and not capabilities['tables']
+    # Empty paired tables already produce a specific finding during reconciliation.
+    blocked = unmapped or any(p['state'] == 'invalid' or (p['state'] == 'empty' and not p['paired'])
+                              for p in capabilities.get('csv_profiles', []))
     status = 'running' if any(r['state'] == 'running' for r in reviews) else (
         'not_started' if all(r['state'] == 'not_started' for r in reviews) else
-        'partial' if any(r['state'] != 'finished' or r.get('status') in ('partial', 'failed') for r in reviews) else
+        'partial' if blocked or any(r['state'] != 'finished' or r.get('status') in ('partial', 'failed') for r in reviews) else
         'needs_attention' if counts['problems'] + counts['questions'] + counts['missing_inputs'] else 'reviewed')
     history = [{'run_id': r['run_id'], 'mode': r['mode'], 'created_at': r.get('created_at'), 'state': r['state'],
                 'sources_current': r.get('sources_current', False), 'archived': r.get('archived', False)}
                for r in sorted(records, key=lambda r: r.get('created_at', 0), reverse=True)]
-    complete = all(r['state'] == 'finished' and r.get('status') not in ('partial', 'failed', None) for r in reviews)
+    complete = not blocked and all(r['state'] == 'finished' and r.get('status') not in ('partial', 'failed', None) for r in reviews)
     metrics = {}
     for key, value in counts.items():
         relevant = [r for r in reviews if r['mode'] == 'tables'] if key in ('draft_cells', 'approved_drafts') else reviews
-        ready = all(r['state'] == 'finished' and r.get('status') not in ('partial', 'failed', None) for r in relevant)
+        ready = not blocked and all(r['state'] == 'finished' and r.get('status') not in ('partial', 'failed', None) for r in relevant)
         metric_state = 'not_applicable' if not relevant else 'complete' if ready else 'incomplete'
         metrics[key] = {'value': value if relevant and (ready or value > 0) else None, 'state': metric_state}
     return {'case_id': case_id, 'status': status, 'counts': counts, 'reviews': reviews, 'findings': findings,

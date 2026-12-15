@@ -8,6 +8,7 @@ import os
 import tempfile
 import uuid
 from collections import Counter, defaultdict
+from functools import cached_property
 from pathlib import Path
 
 import bondscope
@@ -28,7 +29,7 @@ def fingerprint(raw):
 def read_table(raw):
     reader = csv.reader(io.StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
     header = next(reader, None)
-    if not header or any(not h for h in header) or len(set(header)) != len(header):
+    if not header or any(not h.strip() for h in header) or len(set(header)) != len(header):
         raise ValueError("CSV needs unique nonempty column names")
     rows, lines = [], []
     line_number = reader.line_num + 1
@@ -58,10 +59,24 @@ def index_rows(table, key):
     return result
 
 
+BASELINE_RULES = (
+    "train.csv is the training source. validation.csv is an independent development validation source.",
+    "Accuracy is correct predictions divided by validation records. Select the majority using training labels only. For equal training counts select 0.",
+)
+
+
+def has_baseline(raw):
+    """A read-only computation, enabled by the declared train/validation contract."""
+    if not {'train.csv','validation.csv','data_dictionary.md'} <= raw.keys():
+        return False
+    rules = raw['data_dictionary.md'].decode('utf-8-sig', errors='replace').splitlines()
+    return all(line in rules for line in BASELINE_RULES)
+
+
 class CaseRun:
     def __init__(self, case_id):
         self.case_id = case_id
-        self.reconciliation_version = 3
+        self.reconciliation_version = 4
         self.profile = reconciliation_profile(case_id)
         self.materials = bondscope.list_materials(case_id)
         self.folder = bondscope.ROOT / "cases" / case_id
@@ -72,6 +87,9 @@ class CaseRun:
             if path.stat().st_size > MAX_BYTES:
                 raise ValueError("Source file exceeds size limit")
             self.raw[item["file"]] = path.read_bytes()
+        self.baseline = not self.profile and (case_id == "attendance_demo" or has_baseline(self.raw))
+        self.spread = ({"brief.md","rubric.md","daily_summary.csv","trade_register.csv"} <= self.raw.keys()
+                       and "спред" in self.raw["rubric.md"].decode("utf-8-sig", errors="replace").lower())
         self.revision = 0
         self.drafts = {}
         self.findings = {}
@@ -88,12 +106,35 @@ class CaseRun:
             if (self.folder / name).read_bytes() != raw:
                 raise ValueError("Source content changed; start a new run")
 
+    @cached_property
+    def csv_profiles(self):
+        """Snapshot all original CSVs, including ones outside the selected pair."""
+        pair = {self.profile['target'], self.profile['source']} if self.profile else set()
+        result = []
+        for name, raw in self.raw.items():
+            if not name.lower().endswith('.csv'):
+                continue
+            item = dict(file=name, paired=name in pair)
+            try:
+                table = read_table(raw)
+                rows = table['rows']
+                item.update(rows=len(rows), columns=len(table['header']),
+                            blanks=sum(not v.strip() for r in rows for v in r.values()),
+                            repeats=len(rows)-len({tuple(r.values()) for r in rows}),
+                            state='read' if rows else 'empty')
+            except (ValueError, csv.Error):
+                item.update(state='invalid')
+            result.append(item)
+        return result
+
     def list_materials(self):
         self.check_sources()
         mapping = ({k: self.profile[k] for k in ("target", "source", "key", "trim_column", "target_value", "source_value", "policy_file")} if self.profile else None)
         if mapping is not None: mapping["source_key"] = self.profile.get("source_key", self.profile["key"])
         return {"case_id": self.case_id, "materials": self.materials,
                 "reconciliation": mapping,
+                "baseline": {"train_id":"train.csv","validation_id":"validation.csv",
+                             "target":"attended","metric":"accuracy"} if self.baseline else None,
                 "repair_scope": "configured_reconciliation" if self.profile else "inspection_only"}
 
     def find_evidence(self, file_id, query):
@@ -299,7 +340,7 @@ class CaseRun:
             peers = [(key, f) for key, f in self.findings.items()
                      if f["revision"] == self.revision and f.get("repairable")
                      and f.get("rule") == rule and f["file"] == finding["file"]]
-            if len(peers) >= 4:
+            if len(peers) >= (2 if self.reconciliation_version >= 4 else 4):
                 members = sorted(peers, key=lambda pair: pair[1]["row"])
         expected = []
         for _, item in members:
@@ -371,13 +412,10 @@ class CaseRun:
 
     def run_baseline(self, train_id, validation_id, target, metric):
         self.check_sources()
-        if (self.case_id, train_id, validation_id, target, metric) != (
-                "attendance_demo", "train.csv", "validation.csv", "attended", "accuracy"):
+        if not self.baseline or (train_id, validation_id, target, metric) != (
+                "train.csv", "validation.csv", "attended", "accuracy"):
             raise ValueError("No declared baseline configuration for these inputs")
-        expected_rules = (
-            "train.csv is the training source. validation.csv is an independent development validation source.",
-            "Accuracy is correct predictions divided by validation records. Select the majority using training labels only. For equal training counts select 0.",
-        )
+        expected_rules = BASELINE_RULES
         dictionary = self.raw.get("data_dictionary.md", b"").decode("utf-8-sig").splitlines()
         if not all(rule in dictionary for rule in expected_rules):
             raise ValueError("Baseline data-role instructions changed")

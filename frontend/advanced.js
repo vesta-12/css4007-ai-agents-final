@@ -47,7 +47,7 @@ function advancedOverview(){
   return `<h2>Расширенный режим</h2>
     <div class="check-list">${cards}</div>
     ${o.capabilities.can_configure?`<button data-map class="plain">${icon('sliders')}${canMap()?'Настроить сверку':'Правила сверки'}</button>`:''}
-    ${o.capabilities.tables&&id!=='attendance_demo'?'<label class="check"><input type="checkbox" id="repairs">Подготовить исправления в копии при сверке таблиц</label>':''}
+    ${o.capabilities.tables&&!o.capabilities.baseline?'<label class="check"><input type="checkbox" id="repairs">Подготовить исправления в копии при сверке таблиц</label>':''}
     <div class="links">${eventsLink}<button class="plain" id="view-report">${icon('file')}Отчёт</button></div>
     ${planList()}`;
 }

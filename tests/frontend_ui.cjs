@@ -34,3 +34,21 @@ assert.equal(workspace.overviewMetric({metrics:{draft_cells:{value:null,state:'n
 for(const status of ['partial','running'])assert.match(workspace.overviewEmptyTitle({status,counts_complete:false},'problems'),/ещё не установлен/);
 assert.match(workspace.overviewEmptyTitle({status:'reviewed',counts_complete:true},'problems'),/замечаний не найдено/);
 console.log('Overview distinguishes pending findings, incomplete totals and verified zero');
+
+{
+  // A redraw recreates the checked-by-default input, including after a run.
+  const code=fs.readFileSync(require.resolve('../frontend/desk.js'),'utf8');
+  const noop=()=>'', dom={load:{},result:{}};
+  Object.defineProperty(dom.result,'innerHTML',{set(value){
+    if(value.includes('id="repairs"'))dom.repairs={checked:true};else delete dom.repairs;
+  }});
+  const screen=vm.createContext({$:(id)=>dom[id],info:{name:'Demo',revision:null},flow:{repairs:false,state:'finished'},
+    overview:{history:[],counts_complete:true,status:'reviewed',findings:[],reviews:[{state:'finished',status:'checked'}]},
+    icon:noop,tag:noop,esc:noop,advanced:false,groups:{},canMap:()=>false,workspaceLink:noop,versionLinks:noop,
+    versionSummary:noop,numberOfFiles:noop,fileCount:noop,choices:new Map(),bundle:{changes:[],drafts:[]},progressView:noop});
+  vm.runInContext(code.slice(code.indexOf('function paint(){'),code.indexOf('async function refresh()')),screen);
+  screen.paint();
+  assert.equal(dom.repairs.checked,false);
+  screen.flow.state='running';screen.paint();screen.flow.state='finished';screen.paint();
+  assert.equal(dom.repairs.checked,false);
+}

@@ -4,17 +4,23 @@ from pathlib import Path
 
 import bondscope
 from case_ingest import case_metadata
+from schema_inference import shared_rule, veto
 from reconciliation_config import preview, settings
+
+
+class MissingRule(ValueError):
+    """Absent declarations may use a shared key. Contradictions never may."""
 
 
 def propose(run):
     info = settings(bondscope.ROOT, run.case_id)
-    if info['locked'] or len(info['tables']) != 2 or info['configuration']:
+    if info['locked'] or len(info['tables']) < 2 or info['configuration']:
         return None
     roles = {m['view']: m['role'] for m in case_metadata(bondscope.ROOT, run.case_id).get('materials', [])}
     passages = [{'file': file, 'line': i, 'quote': line}
                 for file, raw in run.raw.items()
-                if roles.get(file) in ('brief', 'dictionary') or Path(file).stem.lower() in ('brief', 'data_dictionary')
+                if Path(file).suffix.lower() in ('.md', '.txt')
+                and (roles.get(file) in ('brief', 'dictionary') or Path(file).stem.lower() in ('brief', 'data_dictionary'))
                 for i, line in enumerate(raw.decode('utf-8-sig').splitlines(), 1)
                 if 0 < len(line) < 1500]
     schemas = {t['file']: t['columns'] for t in info['tables']}
@@ -24,8 +30,10 @@ def propose(run):
         return [r for r in passages if re.search(pattern, r['quote'], re.I)]
 
     def single(items):
-        if not items or any(x != items[0] for x in items):
-            raise ValueError('Ambiguous or missing mapping')
+        if not items:
+            raise MissingRule('No matching declaration')
+        if any(x != items[0] for x in items):
+            raise ValueError('Conflicting declarations')
         return items[0]
 
     def columns(line, table):
@@ -35,11 +43,22 @@ def propose(run):
         found = [(ref, columns(ref['quote'].split('.')[0], table)) for ref in lines(pattern)]
         return [(r, cols) for r, cols in found if cols]
 
-    try:
+    if veto(passages):
+        return None
+
+    def explicit_rule():
         authority = [(r, n) for r in lines(r'(?:подтверждающ\w*|первичн\w*) источник|authoritative source')
                      for n in schemas if n in r['quote'] and not re.search(r'\bне\b.{0,25}источник', r['quote'], re.I)]
         source = single([n for _, n in authority])
-        target = next(n for n in schemas if n != source)
+        candidates = [n for n in schemas if n != source]
+        if len(candidates) > 1:
+            declarations = lines(r'(?:полный ключ|full key)[^.]*:')
+            keys_mentioned = {c for ref in declarations for n in candidates
+                              for c in columns(ref['quote'].split('.')[0], n)}
+            if not keys_mentioned:
+                raise MissingRule('No explicit target key')
+            candidates = [n for n in candidates if keys_mentioned.issubset(schemas[n])]
+        target = single(candidates)
         refs.append(authority[0][0])
         key_lines = listed(r'полный ключ[^.]*:|full key[^.]*:', target)
         keys = single([k for _, k in key_lines])
@@ -61,8 +80,29 @@ def propose(run):
                 transfers.append((ref, (left[0], right[0])))
         target_value, source_value = single([pair for _, pair in transfers])
         refs.append(transfers[0][0])
+        return source, target, pairs, target_value, source_value
+
+    try:
+        hypothesis = False
+        try:
+            source,target,pairs,target_value,source_value = explicit_rule()
+        except MissingRule:
+            source,target,keys,target_value,source_value,refs,hypothesis = shared_rule(passages,schemas,single)
+            pairs = [dict(target=k,source=k) for k in keys]
+            transfers = lines(r'заполнить пустое|можно перенести|fill (?:the )?empty')
+            if not transfers and not hypothesis:
+                return None
+            refs.extend(transfers)
+        keys = [p['target'] for p in pairs]
         trims = [(r, k) for r in lines(r'(?:разреш|можно|allowed).{0,70}(?:внешние пробелы|trim)')
                  for k in columns(r['quote'].split('. ')[0], target) if k in keys and target in r['quote']]
+        for ref in lines(r'(?:пробелы.*незначим|whitespace.*insignificant)'):
+            for phrase in reversed(re.split(r'\.\s+',ref['quote'].split('пробелы')[0])):
+                candidates = set(keys) & set(columns(phrase,target))
+                if candidates:
+                    if len(candidates) == 1:
+                        trims.append((ref, next(iter(candidates))))
+                    break
         trim = single([k for _, k in trims]) if trims else None
         if trims:
             refs.append(trims[0][0])
@@ -77,16 +117,27 @@ def propose(run):
                           r'([a-z0-9_-]+(?:(?:,\s*| (?:либо|или|и|or) )[a-z0-9_-]+)+)(?=[.;]|$)', ref['quote'], re.I)
             if m:
                 sets.append((ref, re.split(r',\s*| (?:либо|или|и|or) ', m.group(1))))
-        allowed = single([v for _, v in sets])
-        refs.append(sets[0][0])
+        if not sets:
+            for ref in passages:
+                if re.search(r'\b'+re.escape(target_value)+r'\s*[—:=]\s*0,\s*1\s+или пуст', ref['quote']):
+                    sets.append((ref,['0','1']))
+        if sets:
+            allowed = single([v for _, v in sets])
+            refs.append(sets[0][0])
+        elif (source_value,target_value)==('trade_price','last_trade_price') and lines(r'цены .*процент'):
+            allowed = None
+            refs.append(lines(r'цены .*процент')[0])
+        else:
+            return None
         data = dict(case_id=run.case_id, source=source, target=target, key_pairs=pairs,
                     source_id=source_id, target_value=target_value, source_value=source_value,
-                    allowed_values=allowed, trim_column=trim, source_hashes=info['source_hashes'],
+                    allowed_values=allowed, trim_column=trim, source_hashes={n:info['source_hashes'][n] for n in (source,target)},
                     base_revision=info['base_revision'],
                     authority_note=f"{refs[0]['file']}:{refs[0]['line']} — {refs[0]['quote'].split('. ')[0]}")
         result = preview(bondscope.ROOT, data)
         if result['warnings']:
             return None
+        result['hypothesis'] = hypothesis
         result['evidence'] = list({(r['file'], r['line']): r for r in refs}.values())
         run.check_sources()
         return result

@@ -77,14 +77,14 @@ class CaseFlow:
     def plan_review(self, state):
         run = check_version(state)
         plan, skipped, suggestion = ['documents'], [], None
-        if run.profile or run.case_id == 'attendance_demo':
+        if run.profile or run.baseline:
             plan.append('tables')
         elif sum(n.lower().endswith('.csv') for n in run.raw) >= 2:
             suggestion = propose(run)
             if not suggestion:
                 skipped.append('tables')
         from reconciliation_config import fixed_profile
-        if fixed_profile(bondscope.ROOT, run.case_id) == 'bondscope':
+        if run.spread or fixed_profile(bondscope.ROOT, run.case_id) == 'bondscope':
             plan.append('spread')
         retry_from = None
         if state.get('focused_retry') and not suggestion:
@@ -107,7 +107,7 @@ class CaseFlow:
             if todo:
                 plan = todo
         return {'plan': plan, 'suggestion': suggestion, 'skipped': skipped, 'retry_from':retry_from,
-                'steps': trace(state, 'inventory', goal=state['goal'], files=list(run.raw), plan=plan,
+                'steps': trace(state, 'inventory', goal=state['goal'], files=list(run.raw), plan=plan, csv_profiles=run.csv_profiles,
                                focused_retry=state['focused_retry'], repairs=state['repairs'], skipped=skipped)}
 
     def permission(self, state):
@@ -120,7 +120,11 @@ class CaseFlow:
             raise ValueError('Unexpected confirmation')
         self.reviews.configure({'configuration': proposal['configuration'], 'preview_id': decision,
                                 'confirmed_authority': True}, owner=state['flow_id'])
-        return {'plan': state['plan'] + ['tables'], 'suggestion': None,
+        # Keep the same order as an already configured case. A provider
+        # failure on an optional criterion must not suppress independent work.
+        plan = [*state['plan']]
+        plan.insert(plan.index('spread') if 'spread' in plan else len(plan), 'tables')
+        return {'plan': plan, 'suggestion': None,
                 'version': version(CaseRun(state['case_id'])),
                 'steps': trace(state, 'confirm_mapping', rule=proposal['configuration'], evidence=proposal['evidence'])}
 

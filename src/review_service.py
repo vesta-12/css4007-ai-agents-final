@@ -11,7 +11,6 @@ import bondscope
 from case_tools import CaseRun, fingerprint, table_bytes
 from review_agent import DEFAULT_GOAL, run_agent
 from document_review import review_documents
-from case_profiles import reconciliation_profile
 from reconciliation_config import fixed_profile
 from case_overview import build_overview
 from model_runtime import event_sink
@@ -115,12 +114,13 @@ class ReviewService:
             for record in records.values():
                 record['sources_current'] = record.get('source_hashes') == hashes
                 if record['mode'] == 'tables':
-                    record['sources_current'] &= (record.get('profile_hash') == profile_hash and (snapshot.profile is not None or case_id == 'attendance_demo'))
+                    record['sources_current'] &= (record.get('profile_hash') == profile_hash and (snapshot.profile is not None or snapshot.baseline))
             fixed = fixed_profile(bondscope.ROOT, case_id)
-            caps = {'documents': True, 'tables': reconciliation_profile(case_id) is not None or case_id == 'attendance_demo',
-                    'spread': fixed == 'bondscope',
-                    'has_csv': any(n.lower().endswith('.csv') for n in snapshot.raw),
-                    'can_configure': not fixed and case_id != 'attendance_demo' and sum(n.lower().endswith('.csv') for n in snapshot.raw) >= 2}
+            caps = {'documents': True, 'tables': snapshot.profile is not None or snapshot.baseline, 'baseline': snapshot.baseline,
+                    'spread': snapshot.spread or fixed == 'bondscope',
+                    'csv_profiles': snapshot.csv_profiles,
+                    'has_csv': bool(snapshot.csv_profiles),
+                    'can_configure': not fixed and not snapshot.baseline and sum(n.lower().endswith('.csv') for n in snapshot.raw) >= 2}
             overview = build_overview(case_id, list(records.values()), caps)
             from action_plans import plans_for_record
             overview['next_steps'] = []
@@ -173,7 +173,7 @@ class ReviewService:
             if any(j['state'] == 'running' for j in self.jobs.values()):
                 raise ValueError('Дождитесь завершения текущей проверки.')
             run = CaseRun(case_id)
-            if fixed_profile(bondscope.ROOT, case_id) != 'bondscope':
+            if not run.spread and fixed_profile(bondscope.ROOT, case_id) != 'bondscope':
                 raise ValueError('Unsupported review')
             self.failed_attempt(run, 'spread', 'interrupted')
             self.jobs[run.run_id].update(state='running', stage='checking', error=None)
@@ -183,6 +183,10 @@ class ReviewService:
             return self.record_spread(run, report, self.model), report
         except Exception as exc:
             self.failed_attempt(run, 'spread', type(exc).__name__)
+            if owner is not None:
+                # The graph records this failed attempt as a step and finalizes
+                # an incomplete overview. The standalone API still reports the error.
+                return run.run_id, None
             raise
 
     def record_spread(self, run, report, model):
@@ -225,7 +229,7 @@ class ReviewService:
                     raise ValueError("Не удалось сохранить историю. Проверьте место на диске.")
                 del self.jobs[oldest]
             run = CaseRun(case_id)
-            if mode == "tables" and not run.profile and case_id != "attendance_demo":
+            if mode == "tables" and not run.profile and not run.baseline:
                 raise ValueError("Сначала настройте сопоставление таблиц; сохранённые правила могли устареть.")
             # On an abrupt shutdown the latest attempt must supersede any old success.
             self.failed_attempt(run, mode, 'interrupted')
@@ -277,7 +281,7 @@ class ReviewService:
             result['sources_current'] = result.get('source_hashes') == {n:fingerprint(raw) for n,raw in current.raw.items()}
             if result['mode'] == 'tables':
                 profile_hash = fingerprint(json.dumps(current.profile, sort_keys=True, ensure_ascii=False).encode())
-                result['sources_current'] &= (result.get('profile_hash') == profile_hash and (current.profile is not None or current.case_id == 'attendance_demo'))
+                result['sources_current'] &= (result.get('profile_hash') == profile_hash and (current.profile is not None or current.baseline))
             if not job and result['mode'] == 'tables' and result['sources_current']:
                 try:
                     restored = self.restored_job(run_id)

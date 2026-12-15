@@ -96,7 +96,9 @@ class AuditTests(unittest.TestCase):
         with patch.object(evidence, 'review', side_effect=[previous,TimeoutError()]):
             self.start()
             self.assertEqual(self.stamp(),'ПРОВЕРЕНО')
-            self.start()
+            retry = self.start()
+            self.assertEqual(retry['steps'][-2]['status'], 'failed')
+            self.assertEqual(retry['steps'][-1]['stop_reason'], 'incomplete')
             self.assertEqual(self.stamp(),'ПРОВЕРКА НЕПОЛНАЯ')
             self.assertEqual(self.stamp(ReviewService(AdaptiveTestClient,'test')),'ПРОВЕРКА НЕПОЛНАЯ')
 
@@ -112,7 +114,7 @@ class AuditTests(unittest.TestCase):
 
     def test_bulk_edits_with_per_cell_provenance_and_restart(self):
         p = self.fixture()
-        for count in [9, 10, 75]:
+        for count in [2, 9, 10, 75]:
             with self.subTest(rows=count):
                 original = 'volunteer_id,shift_id,attended\n'+''.join(f'{i:03},A,\n' for i in range(count))
                 register = 'checkin_id,volunteer_id,shift_id,attended\n'+''.join(
@@ -170,3 +172,86 @@ class AuditTests(unittest.TestCase):
         self.t.service.document_reviewer=clean_docs
         new=self.start(True,True)
         self.assertEqual(self.t.service.get(new['runs']['tables'])['result']['outcome']['changed_cells'],3)
+
+    def test_imported_cases_route_by_contents_not_folder(self):
+        class ImportClient(AdaptiveTestClient):
+            def create(self, **options):
+                def respond(**data):
+                    message=SimpleNamespace(content=json.dumps(data),tool_calls=None,refusal=None)
+                    return SimpleNamespace(choices=[SimpleNamespace(message=message,finish_reason='stop')])
+                if options.get("response_format",{}).get("json_schema",{}).get("name")=="spread_review":
+                    return respond(spread_requirement='required',spread_inputs='insufficient',
+                                   evidence=['rubric.md:7','brief.md:13','daily_summary.csv:1','trade_register.csv:1'],
+                                   finding='Снимков нет',impact='Невозможно посчитать')
+                obs=[json.loads(m['content']) for m in options['messages'] if m['role']=='tool']
+                if obs and obs[0].get('baseline'):
+                    if len(obs)==1:
+                        return tool_response('run_baseline', dict(case_id=obs[0]['case_id'], **obs[0]['baseline']))
+                    return respond(summary='Готово', result_steps=[obs[-1]['step']])
+                return super().create(**options)
+
+        t=self.t
+        t.service.client_factory=ImportClient
+        for name,changes in [('attendance_demo',None),('bondscope',2),('volunteer_shifts',3),
+                             ('volunteer_complex',3),('shift_planner',0),('shift_planner_control',1)]:
+            with self.subTest(name=name):
+                t.materials={p.name:p.read_text() for p in (ROOT/'cases'/name).iterdir() if p.is_file()}
+                end=t.begin()
+                self.assertTrue(t.case.startswith('upload_'))
+                if changes is not None:
+                    self.assertEqual(end['state'],'waiting')
+                    self.assertIsNone(CaseRun(t.case).profile)
+                    t.flow.resume(t.case,end['flow_id'],end['suggestion']['preview_id'])
+                    end=t.settled()
+                self.assertEqual(end['state'],'finished')
+                self.assertEqual('spread' in end['runs'], name=='bondscope')
+                if name=='bondscope':
+                    self.assertEqual(t.service.get(end['runs']['spread'])['state'],'finished')
+                job=t.service.get(end['runs']['tables'])
+                self.assertEqual(job['state'],'finished')
+                outcome=job['result']['outcome']
+                if changes is None:
+                    self.assertEqual(outcome['baseline']['accuracy'], .75)
+                else:
+                    self.assertEqual(outcome['changed_cells'],changes)
+                run=CaseRun(t.case)
+                for n,original in t.materials.items():
+                    if n.endswith('.csv'):
+                        self.assertEqual(run.raw[n].decode(),original)
+
+    def test_prohibition_prevents_a_proposal_and_complete_status(self):
+        t=self.t
+        t.materials['data_dictionary.md']=t.materials['data_dictionary.md'].replace('Разрешено убрать','Не разрешено убрать')
+        end=t.begin()
+        self.assertEqual(end['skipped'], ['tables'])
+        self.assertIsNone(CaseRun(t.case).profile)
+        result=t.service.overview(t.case)
+        self.assertEqual(result['status'],'partial')
+        self.assertFalse(result['counts_complete'])
+        self.assertIsNone(result['metrics']['problems']['value'])
+        self.assertEqual(self.stamp(),'ПРОВЕРКА НЕПОЛНАЯ')
+
+    def test_unpaired_csv_is_checked_without_implying_a_mapping(self):
+        t=self.t
+        t.materials={'brief.md':'Сверьте план.', 'data.csv':'id,label\n'}
+        end=t.begin()
+        self.assertEqual(end['steps'][0]['csv_profiles'][0]['state'],'empty')
+        self.assertEqual(self.stamp(),'ПРОВЕРКА НЕПОЛНАЯ')
+        t.materials['data.csv']='id,label\n010,\n010,\n020,done\n'
+        t.begin()
+        report=t.service.validated_report(t.case,'QA')
+        self.assertEqual(report['csv_profiles'],[dict(file='data.csv', paired=False, rows=3,
+                         columns=2,blanks=2,repeats=1,state='read')])
+        self.assertFalse(report['counts']['draft_cells'])
+
+    def test_renamed_keys_with_extra_table_require_a_unique_target(self):
+        t=self.t
+        t.materials['venues.csv']='day,location\n1,hall\n'
+        t.materials['data_dictionary.md']+='\nПоля источника автоматически не нормализуются.'
+        state=t.begin()
+        self.assertEqual(state['state'],'waiting')
+        config=state['suggestion']['configuration']
+        self.assertEqual(config['target'],'list.csv')
+        self.assertEqual(config['key_pairs'],[dict(target='team',source='team_ref'),dict(target='day',source='date')])
+        t.materials['other.csv']=t.materials['list.csv']
+        self.assertEqual(t.begin()['skipped'],['tables'])

@@ -161,10 +161,11 @@ const mapLink=()=>`<button class="plain" data-map>${icon('sliders')}${flow.state
 function waitView(){
   const p=flow.suggestion,c=p.configuration;
   return `<div class="card"><h2>Использовать этот источник?</h2>
+    ${p.hypothesis?'<p>Связь найдена по полям и описанию. Подтвердите, что этому источнику можно доверять. При сомнениях выберите «Без сверки».</p>':''}
     <p>Заполнять только пропуски в <strong>${esc(c.target)}</strong> при единственном совпадении с <strong>${esc(c.source)}</strong>.</p>
     <div class="mapping"><span>Из источника</span><span></span><span>В копию</span>
     <strong>${esc(c.source_value)}</strong>${icon('arrow')}<strong>${esc(c.target_value)}</strong></div>
-    <p class="small">Ключ: ${c.key_pairs.map(k=>esc(k.target)).join(' + ')} · Значения: ${c.allowed_values.map(esc).join(', ')}</p>
+    <p class="small">Ключ: ${c.key_pairs.map(k=>esc(k.target)).join(' + ')} · Значения: ${c.allowed_values?c.allowed_values.map(esc).join(', '):'числовая цена'}</p>
     <p>${plural(p.repairable_now,'правка доступна','правки доступны','правок доступно')} сразу · ${p.needs_decision} на уточнении</p>
     ${c.trim_column?`<p class="small">Убирать внешние пробелы в ${esc(c.trim_column)} только без конфликтов.</p>`:''}
     <details><summary>Поля и основания</summary>${c.key_pairs.map(k=>`<p>${esc(k.source)} → ${esc(k.target)}</p>`).join('')}${refs(p.evidence)}</details>
@@ -203,8 +204,10 @@ function paint(){
     o.status==='running'?'Идёт отдельная проверка':o.reviews.some(r=>r.state==='stale')?'Материалы изменились':
     partial?'Проверка неполная':count?'Есть замечания':'Проверка завершена';
   const first=o.findings.find(f=>f.mode==='documents'&&!f.verification_pending)||o.findings[0];
+  const blockedFile=o.capabilities?.csv_profiles?.find(p=>p.state==='invalid'||(p.state==='empty'&&!p.paired));
   const message=failed?(done?'Часть проверок не завершилась. Ниже — доступные результаты.':'Проверка не завершилась. Материалы сохранены, их не нужно загружать заново.'):
     unstarted?'ОТК проверит условия и данные. Оригиналы останутся без изменений.':
+    blockedFile?(blockedFile.state==='empty'?'В файле '+blockedFile.file+' есть только заголовки. Добавьте строки данных.':'Не удалось прочитать '+blockedFile.file+'. Проверьте формат CSV.'):
     first?first.title:partial?'Не все этапы завершены. Откройте ход проверки, чтобы увидеть подробности.':'В пределах выполненных проверок замечаний нет.';
   const exportable=done&&o.status!=='running'&&!failed;
   const retry=o.reviews.some(r=>r.state==='failed'||r.status==='partial'||r.status==='failed');
@@ -218,8 +221,8 @@ function paint(){
     ${count?`<span class="small">${partial?'Найдено: ':''}${plural(count,'замечание','замечания','замечаний')}</span>`:''}</div>`;
   $('result').innerHTML=heading+versionSummary(count,!partial&&done)+`<div class="card">${statusHead}
     <h2 class="focus">${esc(message)}</h2>
-    ${first?.action&&!failed?`<p class="advice">${esc(first.action)}</p>`:''}
-    ${first&&!failed?'<button class="text-btn" id="first">Посмотреть основания '+icon('arrow')+'</button>':''}
+    ${first?.action&&!failed&&!blockedFile?`<p class="advice">${esc(first.action)}</p>`:''}
+    ${first&&!failed&&!blockedFile?'<button class="text-btn" id="first">Посмотреть основания '+icon('arrow')+'</button>':''}
     ${deadline?`<div class="time-options" role="group" aria-label="Согласовать время сдачи">
       ${deadline.options.map(o=>`<button class="button" data-time="${o.id}" data-index="${deadline.index}" aria-pressed="${picked===o.id}">${esc(o.label)}</button>`).join('')}
       ${picked?'<button class="plain" data-time="" data-index="'+deadline.index+'">Отменить</button>':'<small>Выберите время для копии</small>'}</div>`:''}
@@ -316,6 +319,10 @@ function showHistory(){
         return rawDetails(detail?label+' · '+detail:label,s);
       }).join('')}`:''}
     ${flow.state==='running'||flow.state==='waiting'?'<p class="small">'+esc(stages[flow.detail]||stages[flow.state])+'</p>':''}
+    ${steps.find(s=>s.stage==='inventory')?.csv_profiles?.length?
+      '<h3>Исходные таблицы</h3>'+steps.find(s=>s.stage==='inventory').csv_profiles.map(p=>
+        '<p><b>'+esc(p.file)+'</b><br><span class="small">'+(p.state==='invalid'?'Ошибка чтения':
+        'Строк: '+p.rows+' · Столбцов: '+p.columns+' · Пустых ячеек: '+p.blanks+' · Повторов строк: '+p.repeats)+'</span></p>').join(''):''}
     <h3>Проверки в сводке</h3>
     ${h.filter(r=>current.has(r.run_id)).map(runRow).join('')||'<p class="small">Нет доступных запусков.</p>'}
     ${previous.length?`<details><summary>Ранние запуски · ${previous.length}</summary>${previous.map(runRow).join('')}</details>`:''}`);

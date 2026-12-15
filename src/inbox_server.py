@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urlsplit, quote
 from dotenv import load_dotenv
 from openai import OpenAI, APIError
 
-from model_config import get_model, completion_options, task_model
+from model_config import task_model
 from document_quality import review_documents_quality
 import bondscope
 import evidence
@@ -135,7 +135,7 @@ class Inbox(BaseHTTPRequestHandler):
                 children = sorted(({'id': m['id'], 'name': m['name']} for m in revisions(bondscope.ROOT, case_id)), key=lambda m: m['name'])
                 return self.json(200, {"revision": case_metadata(bondscope.ROOT, case_id).get('revision'), "copies": children, "id": case_id, "name": case_metadata(bondscope.ROOT, case_id).get('name', CASE_NAMES.get(case_id, case_id)), "question": evidence.QUESTION,
                     "model": task_model('analysis'), "models": {"documents": task_model('analysis'), "tables": task_model('tables'), "verification": task_model('verification')},
-                    "capabilities": {"documents": True, "tables": reconciliation_profile(case_id) is not None or case_id == "attendance_demo"},
+                    "capabilities": {"documents": True, "tables": reconciliation_profile(case_id) is not None or CaseRun(case_id).baseline},
                     "materials": bondscope.list_materials(case_id)})
             if url.path in ('/api/report/download', '/api/report/view'):
                 name = case_metadata(bondscope.ROOT, case_id).get('name', CASE_NAMES.get(case_id, case_id))
@@ -250,7 +250,6 @@ class Inbox(BaseHTTPRequestHandler):
         if not REVIEW_LOCK.acquire(blocking=False):
             return self.json(409, {"error": "Проверка уже выполняется."})
         try:
-            from reconciliation_config import fixed_profile
             size = int(self.headers.get('Content-Length', 0))
             if not 0 <= size <= 512:
                 raise ValueError('Invalid case')

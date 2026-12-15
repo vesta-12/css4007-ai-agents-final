@@ -39,10 +39,10 @@ def tools_for(case_id):
         tool_schema("inspect_table", "Profile one or two CSVs; compare full keys. Configured table pair and full key yield repair finding IDs. Reads latest draft.",
                     {"case_id": case, "table_ids": {"type": "array", "items": filename, "minItems": 1, "maxItems": 2},
                      "key": {"type": ["array", "null"], "items": filename, "minItems": 1, "maxItems": 5}}),
-        tool_schema("repair_table", "Select a current finding; 4 or more eligible rows of the same rule are applied together. Verify each cell and reinspect after every draft.",
+        tool_schema("repair_table", "Select a current finding; 2 or more eligible rows of the same rule are applied together. Verify each cell and reinspect after every draft.",
                     {"case_id": case, "finding_id": filename,
                      "rule": {"type": "string", "enum": ["trim_key", "fill_from_register"]}}),
-        tool_schema("run_baseline", "Score declared attendance_demo majority baseline from separate training and validation files.",
+        tool_schema("run_baseline", "Score the declared attendance majority baseline from separate training and validation files.",
                     {"case_id": case, "train_id": filename, "validation_id": filename,
                      "target": {"type": "string", "enum": ["attended"]},
                      "metric": {"type": "string", "enum": ["accuracy"]}}),
@@ -174,7 +174,7 @@ def run_agent(client, model, case_id, goal, max_steps=10, max_calls=12, allow_re
             "Only repair findings marked repairable. Inspect again after EACH repair to get fresh finding IDs and verify coverage. "
             "Drafts are automatically used by inspect_table. Missing or conflicting confirmations must stay unresolved. "
             "No invented data, arbitrary code execution, source modifications or publishing. "
-            "For attendance_demo inspect both files, read declared roles and run the baseline. "
+            "If list_materials declares a baseline, inspect both files, read declared roles and run that baseline. "
             "In each table inspection, findings lists only actionable entries. Other issues are summarized by unresolved_by_reason. "
             "Use only the most recent inspection IDs. All IDs expire after any edit. Never claim that an empty actionable list means all issues are resolved. "
             "Tools execute in Python; do not claim actions before their results. "
@@ -233,6 +233,9 @@ def run_agent(client, model, case_id, goal, max_steps=10, max_calls=12, allow_re
                         raise ValueError("Inspect current draft after repair before finishing")
                     if any(f["repairable"] for f in latest["findings"]):
                         raise ValueError("Repairable findings remain. Call repair_table then inspect again")
+                if run.baseline and not explain and goal == DEFAULT_GOAL and not any(
+                        t['tool']=='run_baseline' and t['result'].get('status')=='measured' for t in run.trace):
+                    raise ValueError("Run the declared baseline before finishing")
                 if not successful and not explain:
                     raise ValueError("No successful tool observations for this case")
                 stop = "model_finished"

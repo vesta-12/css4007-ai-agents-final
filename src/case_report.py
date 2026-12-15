@@ -36,6 +36,7 @@ def assemble(run, name, records, overview):
     """Use latest attempts only; questionable results remain labelled, never replaced by old successes."""
     report = {'case_id': run.case_id, 'name': name, 'generated_at': datetime.now(timezone.utc).isoformat(),
               'sections': [], 'references': [], 'materials': [], 'history': copy.deepcopy(overview['history']),
+              'csv_profiles': run.csv_profiles,
               'publication_ready': False, 'model_calls': 0, 'notes': list(overview['notes'])}
     hashes = {n: fingerprint(raw) for n, raw in run.raw.items()}
     for material in run.materials:
@@ -236,6 +237,11 @@ def render_html(report, manifest=None):
         ('problems','Проблемы и противоречия'),('missing_inputs','Недостающие данные'),('questions','Вопросы и уточнения'),
         ('draft_cells','Изменённые ячейки в черновиках'),('approved_drafts','Принятые версии черновиков'))])
     body += para(' '.join(report['notes']), 'muted')
+    if report.get('csv_profiles'):
+        body += table(['Исходные CSV', 'Строки', 'Столбцы', 'Пустые ячейки', 'Повторы строк'],
+                      [(p['file'], p.get('rows', 'Ошибка чтения'), p.get('columns'), p.get('blanks'), p.get('repeats'))
+                       for p in report['csv_profiles']])
+        body += para('Пустые ячейки и точные повторы сами по себе не означают ошибку.', 'muted')
     if report['pending_review_count']:
         body += para('Выводов на ручной проверке: ' + str(report['pending_review_count']) + '. Они включены в вопросы и уточнения; наличие проблемы ещё не подтверждено.', 'notice')
     body += table(['Проверка','Состояние','Модель','Запуск'], [(MODES[s['mode']],STATES.get(s['state'],s['state']),s['model'] or '—',s['run_id'] or '—') for s in report['sections']])+'</details></section>'
