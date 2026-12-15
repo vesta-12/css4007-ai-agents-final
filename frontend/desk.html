@@ -54,5 +54,27 @@
   <div class="drawer-head"><h2 id="drawer-title"></h2><button class="icon-btn" id="close" aria-label="Закрыть"><i data-icon="close"></i></button></div>
   <div id="drawer-content"></div>
 </dialog>
+<dialog id="materials" aria-labelledby="materials-title">
+  <div class="drawer-head">
+    <button class="plain" id="all-files"><i data-icon="back"></i>К списку</button>
+    <h2 id="materials-title">Материалы</h2>
+    <button class="icon-btn" id="close-files" aria-label="Закрыть материалы"><i data-icon="close"></i></button>
+  </div>
+  <div class="reader">
+    <nav id="source-list" aria-label="Файлы кейса"></nav>
+    <section class="reader-view" aria-labelledby="source-title">
+      <div class="reader-tools">
+        <div><h3 id="source-title"></h3><small id="source-count" role="status"></small></div>
+        <label class="search"><i data-icon="search"></i><input type="search" id="source-query" aria-label="Найти в файле" placeholder="Найти в файле"></label>
+      </div>
+      <div id="source-body" tabindex="0" role="region" aria-labelledby="source-title"></div>
+      <div id="source-pages" hidden>
+        <button class="icon-btn" id="prev-page" aria-label="Предыдущая страница"><i data-icon="back"></i></button>
+        <span id="page-number"></span>
+        <button class="icon-btn" id="next-page" aria-label="Следующая страница"><i data-icon="right"></i></button>
+      </div>
+    </section>
+  </div>
+</dialog>
 </body>
 </html>

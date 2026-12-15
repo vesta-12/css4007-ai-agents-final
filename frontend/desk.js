@@ -4,7 +4,7 @@ const esc = x => String(x ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;'
 const paths = {
   sidebar:'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2M9 4v16',
   plus:'M5 12h14M12 5v14', close:'M6 6l12 12M6 18 18 6', check:'m4 12 5 5L20 6',
-  arrow:'M4 12h15m-6-6 6 6-6 6', right:'m10 6 6 6-6 6',
+  back:'m14 6-6 6 6 6', arrow:'M4 12h15m-6-6 6 6-6 6', right:'m10 6 6 6-6 6',
   file:'M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4',
   table:'M3 4h18v16H3zM3 10h18M3 15h18M10 10v10',
   folder:'M3 7q0-2 2-2h5l2 2h7q2 0 2 2v9q0 2-2 2H5q-2 0-2-2zM3 10h18',
@@ -144,14 +144,16 @@ $('start').onclick=flag(async()=>{
 
 const row=(n,label,attrs,count='')=>`<button class="row" ${attrs}>${icon(n)}<span>${esc(label)}</span>${count!==''?`<b>${esc(count)}</b>`:''}${icon('right')}</button>`;
 const tag=(n,label)=>`<span class="tag">${icon(n)}${esc(label)}</span>`;
-const refs=items=>(items||[]).map(r=>`<blockquote><a href="${link('&file='+encodeURIComponent(r.file)+'&line='+encodeURIComponent(r.line)+(r.source_sha256?'&sha256='+encodeURIComponent(r.source_sha256):''))}">${esc(r.file)} · ${esc(r.line)}</a>${esc(r.quote)}</blockquote>`).join('');
+const sourceButton=({file,line,source_sha256})=>`<button class="source-ref" data-file="${esc(file)}" data-line="${Number(line)}" data-hash="${esc(source_sha256)}">${esc(file)} · строка ${esc(line)}${icon('right')}</button>`;
+const refs=items=>(items||[]).map(r=>`<blockquote>${sourceButton(r)}${esc(r.quote)}</blockquote>`).join('');
 const groups={problems:['Противоречия','attention'],missing_inputs:['Недостающие данные','file'],questions:['Вопросы к организатору','question']};
 const eventsLink='<button id="trace" class="plain">'+icon('trace')+'Как проходила проверка</button>';
 const workspaceLink=()=>`<a class="plain" href="${link()}">${icon('sliders')}Расширенный режим</a>`;
 const spinner='<i class="spinner"></i>';
 const canMap=()=>overview.capabilities.can_configure&&!overview.capabilities.tables;
-const numberOfFiles=()=>info.materials.filter(f=>!/^_otk_/.test(f.file)).length;
-const mapLink=()=>`<a class="button" href="${link('&mapping')}">Настроить вручную</a>`;
+const internalFile=name=>['_otk_reconciliation.md','_otk_import_scope.md'].includes(name);
+const numberOfFiles=()=>info.materials.filter(f=>!internalFile(f.file)).length;
+const mapLink=()=>`<a class="button" href="${link('&mapping')}">Настроить в расширенном режиме</a>`;
 function waitView(){
   const p=flow.suggestion,c=p.configuration;
   return `<div class="card"><h2>Использовать этот источник?</h2>
@@ -271,44 +273,89 @@ function showIssues(key,one){
     return `<details class="issue" ${i?'':'open'}><summary>${esc(f.title)}${list.length>1?' · '+list.length:''}</summary>
       <p>${esc(f.text)}</p>${f.action?`<p><b>Что сделать</b><br>${esc(f.action)}</p>`:''}
       ${refs(f.evidence)}
-      ${list.map((item,j)=>`<a class="inline" href="${link('&run='+item.run_id+'&mode='+item.mode+'&index='+item.index)}">${list.length===1?'Открыть в проверке':'Открыть запись '+(j+1)} ${icon('arrow')}</a>`).join('')}</details>`;
+      ${list.map((item,j)=>`<a class="inline" href="${link('&run='+item.run_id+'&mode='+item.mode+'&index='+item.index)}">${list.length===1?'Открыть в расширенном режиме':'Запись '+(j+1)+' в расширенном режиме'} ${icon('arrow')}</a>`).join('')}</details>`;
   }).join('')||'Откройте расширенный режим для проверки полного списка.');
 }
 function showChanges(){
   drawer('Исправления в копии',bundle.changes.map(c=>`<article><strong>${esc(c.column)} · строка ${esc(c.line??c.row+2)}</strong>
     <p class="small">${esc(c.file)}</p><p><code>${esc(JSON.stringify(c.before))}</code> → <code>${esc(JSON.stringify(c.after))}</code></p>
-    ${c.source?`<p>Источник: ${esc(c.source.file)} · ${esc(c.source.line)}</p>`:''}
-    <details><summary>Основание</summary>${refs(c.evidence)}</details></article>`).join('')+`<a class="inline" href="${link()}">Управление черновиками ${icon('arrow')}</a>`);
+    ${c.source?`<p>Источник: ${sourceButton(c.source)}</p>`:''}
+    <details><summary>Основание</summary>${refs(c.evidence)}</details></article>`).join('')+`<a class="inline" href="${link()}">Черновики в расширенном режиме ${icon('arrow')}</a>`);
 }
-function history(){
+function showHistory(){
   const h=overview.history.slice();
   if(flow.current_run&&!h.some(r=>r.run_id===flow.current_run))h.unshift({run_id:flow.current_run,mode:flow.stage,state:'running'});
-  drawer('Как проходила проверка',`<h3>Этапы</h3>
-    ${(flow.steps||[]).map(s=>rawDetails(stages[s.stage]||s.stage,s)).join('')||'<p class="small">Детали сохранены в отдельных запусках.</p>'}
-    <h3>История запусков</h3>${h.map(r=>row('clock',modes[r.mode]+' · '+(r.sources_current===false?'Предыдущая версия':stages[r.state]),'data-run="'+esc(r.run_id)+'"',fmtDate(r.created_at))).join('')}`);
+  const current=new Set([...overview.reviews.map(r=>r.run_id),flow.current_run].filter(Boolean));
+  const previous=h.filter(r=>!current.has(r.run_id));
+  const runRow=r=>{
+    const review=overview.reviews.find(item=>item.run_id===r.run_id);
+    const state=r.sources_current===false?'Предыдущая версия':stages[review?.status]||stages[r.state]||r.state;
+    return row('clock',modes[r.mode]+' · '+state,'data-run="'+esc(r.run_id)+'"',fmtDate(r.created_at));
+  };
+  const steps=flow.steps||[];
+  drawer('Как проходила проверка',`
+    ${steps.length?`<h3>Последний маршрут · LangGraph</h3>
+      ${steps.map(s=>{
+        const label=stages[s.stage]||s.stage;
+        const detail=s.stage==='inventory'?s.plan.map(k=>modes[k]).join(', '):
+          s.skipped?.length?'Пропущено: '+s.skipped.map(k=>modes[k]).join(', '):stages[s.status];
+        return rawDetails(detail?label+' · '+detail:label,s);
+      }).join('')}`:''}
+    ${flow.state==='running'||flow.state==='waiting'?'<p class="small">'+esc(stages[flow.detail]||stages[flow.state])+'</p>':''}
+    <h3>Проверки в сводке</h3>
+    ${h.filter(r=>current.has(r.run_id)).map(runRow).join('')||'<p class="small">Нет доступных запусков.</p>'}
+    ${previous.length?`<details><summary>Ранние запуски · ${previous.length}</summary>${previous.map(runRow).join('')}</details>`:''}`);
+}
+const stopLabels={model_finished:'Проверка завершена',step_limit:'Достигнут лимит шагов',tool_limit:'Достигнут лимит вызовов',
+  repeated_tool_failure:'Инструмент повторно вернул ошибку',api_error:'Ошибка подключения к модели',
+  verification_incomplete:'Не все выводы удалось подтвердить',invalid_model_output:'Ответ модели не прошёл проверку'};
+const toolLabels={list_materials:'Список материалов',find_evidence:'Поиск оснований',inspect_table:'Сверка таблиц',
+  repair_table:'Исправление в копии',run_baseline:'Базовая проверка'};
+function toolSummary(step){
+  const value=step.result||{},args=step.arguments||{};
+  if(value.status==='error')return 'Ошибка · '+(value.error||step.tool);
+  if(step.tool==='list_materials'&&value.materials)return fileCount(value.materials.length)+' с учётом служебных';
+  if(step.tool==='find_evidence')return [args.file_id,args.query].filter(Boolean).join(' · ');
+  if(step.tool==='inspect_table'&&value.findings)return 'Версия '+value.revision+' · '+(value.findings_truncated?'не менее ':'')+plural(value.findings.length,'замечание','замечания','замечаний');
+  const change=value.diff?.[0];
+  if(step.tool==='repair_table'&&change)return 'Строка '+change.line+' · '+change.column+': '+JSON.stringify(change.before)+' → '+JSON.stringify(change.after);
+  return value.status||'';
+}
+function toolStep(step,index){
+  return `<div class="step"><em>${index+1}</em><details><summary>${esc(toolLabels[step.tool]||step.tool)}
+    <small>${esc(toolSummary(step))}</small></summary>
+    <p class="small">${esc(step.tool)} · шаг модели ${esc(step.model_step)}</p>
+    <h3>Аргументы</h3><pre>${esc(JSON.stringify(step.arguments,null,2))}</pre>
+    <h3>Результат</h3><pre>${esc(JSON.stringify(step.result,null,2))}</pre>
+    </details></div>`;
 }
 async function showRun(rid){
   const seq=drawer('Ход проверки',spinner);
+  const back='<button class="text-btn" data-back>← Все запуски</button>';
   try{
     const r=await api('/api/run?id='+encodeURIComponent(rid));
     if(seq!==drawerToken)return;
     const result=r.result||{},out=result.outcome||{},events=r.events||[];
-    const trace=events.map((evt,i)=>{
-      const step=evt.event;
-      return `<div class="step"><em>${i+1}</em>${step?rawDetails(step.tool,step):`<span>${esc(stages[evt.stage]||evt.stage)}</span>`}</div>`;
-    }).join('');
-    drawer(modes[r.mode],`<button class="text-btn" data-back>← Все запуски</button>
-      <p>${esc(stages[out.status]||stages[r.state])} · ${esc(result.model||info.models[r.mode])}</p>
-      ${trace||'<p class="small">Журнал шагов не сохранён.</p>'}
-      ${!events.some(e=>e.event)&&result.trace?rawDetails('Вызовы инструментов',result.trace):''}
+    const calls=events.map(e=>e.event).filter(Boolean);
+    if(!calls.length&&Array.isArray(result.trace))calls.push(...result.trace);
+    const trace=calls.length?calls.map(toolStep).join(''):
+      out.review_stages?.length?out.review_stages.map(s=>rawDetails(s.title,s)).join(''):
+      events.map((evt,i)=>`<div class="step"><em>${i+1}</em><span>${esc(stages[evt.stage]||evt.stage)}</span></div>`).join('');
+    const summary=[stages[out.status]||stages[r.state],result.model||info.models[r.mode],
+      calls.length?plural(calls.length,'вызов инструмента','вызова инструментов','вызовов инструментов'):''].filter(Boolean);
+    drawer(modes[r.mode],`${back}<p>${esc(summary.join(' · '))}</p>
+      ${r.sources_current===false?'<p class="notice">Это предыдущая версия материалов.</p>':''}
+      ${trace||'<p class="small">Нет записанных шагов.</p>'}
       ${out.coverage?rawDetails('Охват материалов',out.coverage):''}
-      ${out.grounding_audits?rawDetails('Проверка цитат и выводов',out.grounding_audits):''}
-      <p class="small">${r.state==='running'?'Проверка продолжается':'Причина остановки: '+esc(result.stop_reason||r.error||r.state)}</p>
-      ${r.state==='finished'?`<a class="inline" href="${link('&run='+rid+'&mode='+r.mode)}">Полный результат ${icon('arrow')}</a>`:''}`);
-  }catch(e){if(seq===drawerToken)drawer('Ход проверки',esc(e.message));}
+      ${out.grounding_audits?.length?rawDetails('Проверка цитат и выводов',out.grounding_audits):''}
+      ${events.length?rawDetails('Все события · '+events.length,events):''}
+      ${r.state==='running'?`<button class="plain" data-run="${esc(rid)}">${icon('retry')}Обновить журнал</button>`:
+        `<p class="small">${esc(stopLabels[result.stop_reason]||result.stop_reason||r.error||stages[r.state])}</p>`}
+      ${r.state==='finished'?`<a class="inline" href="${link('&run='+rid+'&mode='+r.mode)}">Полный результат в расширенном режиме ${icon('arrow')}</a>`:''}`);
+  }catch(e){if(seq===drawerToken)drawer('Ход проверки',back+esc(e.message));}
 }
 $('drawer-content').onclick=e=>{
-  if(e.target.closest('[data-back]'))history();
+  if(e.target.closest('[data-back]'))showHistory();
   const b=e.target.closest('[data-run]');if(b)showRun(b.dataset.run);
 };
 
@@ -323,7 +370,7 @@ $('result').addEventListener('click',flag(async e=>{
     return;
   }
   if(b.dataset.group)return showIssues(b.dataset.group);
-  if(b.id==='trace')return history();
+  if(b.id==='trace')return showHistory();
   if(b.id==='texts')return showTexts();
   if(b.id==='diff')return showChanges();
   if(!['run','confirm','skip','zip'].includes(b.id))return;
@@ -348,9 +395,10 @@ const init=flag(async()=>{
   info=await api('/api/case?case='+encodeURIComponent(id));
   document.title=info.name+' · ОТК.ai';
   $('crumb').textContent=info.name;
-  $('top-actions').innerHTML=`<a href="${link('&file=')}" class="plain">${icon('folder')}Материалы <b>${numberOfFiles()}</b></a>
+  $('top-actions').innerHTML=`<button id="open-files" class="plain" aria-haspopup="dialog">${icon('folder')}Материалы <b>${numberOfFiles()}</b></button>
     <button id="past" class="icon-btn" title="История проверок" aria-label="История проверок">${icon('clock')}</button>`;
-  $('past').onclick=()=>{if(overview)history();};
+  $('open-files').onclick=()=>showMaterials();
+  $('past').onclick=()=>{if(overview)showHistory();};
   await refresh();
   const prior=sessionStorage.getItem('desk-error-'+id);
   if(prior){sessionStorage.removeItem('desk-error-'+id);fail(Error(prior));}
@@ -378,4 +426,115 @@ $('drawer-content').addEventListener('change',e=>{
   else choices.delete(+el.dataset.edit);
   sessionStorage.setItem('otk-edits-'+bundle.token,JSON.stringify([...choices]));
   paint();
+});
+
+// Keep the previous drawer (including its scroll position) under the source viewer.
+const reader=$('materials'), sourceList=$('source-list'), sourceQuery=$('source-query');
+const fileLabels={'brief.md':'Условия','rubric.md':'Критерии','data_dictionary.md':'Словарь данных',
+  '_otk_reconciliation.md':'Правила сверки','_otk_import_scope.md':'Состав кейса'};
+const isTable=name=>/\.csv$/i.test(name);
+const sourceLabel=name=>fileLabels[name]||(/\.docx\.txt$/i.test(name)?'Текст из Word':isTable(name)?'Таблица':'Документ');
+const pageSize=100;
+let sourceRequest, sourceRows=[], visibleRows=[], columnNames, sourcePage=0, citedLine;
+function showMaterials(file,line,hash){
+  const names=info.materials.map(m=>m.file);
+  const files=names.filter(n=>!internalFile(n)).sort((a,b)=>sourceRank(a)-sourceRank(b));
+  function sourceRank(n){return n==='brief.md'?0:n==='rubric.md'?1:n==='data_dictionary.md'?2:isTable(n)?4:3;}
+  const extra=names.filter(internalFile);
+  const entry=name=>`<button data-file="${esc(name)}" title="${esc(name)}">${icon(isTable(name)?'table':'file')}
+    <span>${esc(name.replace(/\.docx\.txt$/i,'.docx'))}<small>${esc(sourceLabel(name))}</small></span></button>`;
+  sourceList.innerHTML=files.map(entry).join('')+(extra.length?
+    `<details ${extra.includes(file)?'open':''}><summary>Служебные файлы</summary>${extra.map(entry).join('')}</details>`:'');
+  $('materials-title').textContent='Материалы · '+files.length;
+  reader.classList.toggle('reading',!!file);
+  reader.showModal();
+  sourceList.scrollTop=0;
+  const name=file||files[0]||extra[0];
+  if(name)openSource(name,line,hash);
+  else sourceList.textContent='Материалов пока нет.';
+}
+async function openSource(file,line,hash){
+  sourceRequest?.abort();
+  const req=sourceRequest=new AbortController();
+  const buttons=sourceList.querySelectorAll('[data-file]');
+  for(const b of buttons){
+    if(b.dataset.file===file){
+      b.setAttribute('aria-current','true');
+      b.scrollIntoView({block:'nearest'});
+    }else b.removeAttribute('aria-current');
+  }
+  $('source-title').textContent=file;
+  $('source-count').textContent=sourceLabel(file);
+  sourceQuery.value='';sourceQuery.disabled=true;
+  $('source-pages').hidden=true;
+  $('source-body').innerHTML='<span class="splash" role="status">'+spinner+' Открываем файл…</span>';
+  try{
+    const params=new URLSearchParams({case:id,name:file});
+    if(hash)params.set('sha256',hash);
+    const response=await fetch('/api/material?'+params,{signal:req.signal});
+    const data=await response.json();
+    if(req.signal.aborted)return;
+    if(!response.ok)throw Error(data.error||({size_limit:'Файл слишком большой для просмотра.',unsupported:'Формат файла не поддерживается.'})[data.status]||'Не удалось открыть файл.');
+    columnNames=data.table?.[0]?.cells;
+    sourceRows=columnNames?data.table.slice(1):data.evidence;
+    visibleRows=sourceRows;
+    citedLine=line;
+    const target=line?sourceRows.findIndex(r=>r.line===line):-1;
+    sourcePage=Math.max(0,Math.floor(target/pageSize));
+    sourceQuery.disabled=sourceRows.length===0;
+    renderSource();
+  }catch(e){
+    if(req.signal.aborted)return;
+    $('source-body').innerHTML='<p class="notice" role="alert">'+esc(e instanceof SyntaxError?'Не удалось прочитать файл.':e.message)+'</p>';
+  }
+}
+function renderSource(){
+  const body=$('source-body'), count=visibleRows.length, pages=Math.ceil(count/pageSize);
+  const rows=visibleRows.slice(sourcePage*pageSize,(sourcePage+1)*pageSize);
+  const active=n=>n===citedLine?' class="cited"':'';
+  const missing=citedLine&&!(columnNames&&citedLine===1)&&!rows.some(r=>r.line===citedLine);
+  const total=columnNames?plural(sourceRows.length,'запись','записи','записей'):plural(sourceRows.length,'строка','строки','строк');
+  $('source-count').textContent=sourceQuery.value.trim()?'Найдено: '+count+' из '+sourceRows.length:
+    total+(missing?' · Строка из цитаты не найдена':citedLine?' · Строка '+citedLine:'');
+  const empty='<p class="small">'+(sourceRows.length?'Совпадений нет.':'Файл не содержит записей.')+'</p>';
+  if(columnNames){
+    const cell=v=>v===''?'<span class="blank" title="Пустое значение" aria-label="Пустое значение">—</span>':esc(v);
+    body.innerHTML=`<table aria-labelledby="source-title"><thead><tr${active(1)}><th scope="col">№</th>${columnNames.map(v=>`<th scope="col">${cell(v)}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(r=>`<tr${active(r.line)}><th scope="row">${r.line}</th>${r.cells.map(v=>`<td>${cell(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`+(count?'':empty);
+  }else{
+    body.innerHTML=rows.map(r=>{
+      const heading=r.quote.match(/^(#{1,3})\s+(.+)$/);
+      return `<div${active(r.line)}><span>${r.line}</span><p>${heading?`<strong>${esc(heading[2])}</strong>`:esc(r.quote)}</p></div>`;
+    }).join('')||empty;
+  }
+  $('source-pages').hidden=pages<=1;
+  $('page-number').textContent=(sourcePage+1)+' / '+pages;
+  $('prev-page').disabled=!sourcePage;
+  $('next-page').disabled=sourcePage>=pages-1;
+  body.scrollTo(0,0);
+  body.querySelector('.cited')?.scrollIntoView({block:'center',inline:'nearest'});
+}
+sourceQuery.oninput=()=>{
+  const query=sourceQuery.value.trim().toLowerCase();
+  visibleRows=query?sourceRows.filter(r=>(r.cells||[r.quote]).some(v=>v.toLowerCase().includes(query))):sourceRows;
+  sourcePage=0;citedLine=null;renderSource();
+};
+$('prev-page').onclick=()=>{sourcePage--;citedLine=null;renderSource();};
+$('next-page').onclick=()=>{sourcePage++;citedLine=null;renderSource();};
+$('close-files').onclick=()=>reader.close();
+reader.onclose=()=>sourceRequest?.abort();
+$('all-files').onclick=()=>{
+  reader.classList.remove('reading');
+  sourceList.querySelector('[aria-current]')?.focus();
+};
+sourceList.onclick=e=>{
+  const el=e.target.closest('button[data-file]');
+  if(!el)return;
+  reader.classList.add('reading');
+  openSource(el.dataset.file);
+  if($('all-files').offsetWidth)$('all-files').focus();
+};
+document.addEventListener('click',e=>{
+  const ref=e.target.closest('.source-ref');
+  if(ref)showMaterials(ref.dataset.file,Number(ref.dataset.line),ref.dataset.hash);
 });
