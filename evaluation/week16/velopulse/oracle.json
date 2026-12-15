@@ -1,0 +1,180 @@
+{
+  "benchmark": "VeloPulse",
+  "agent_commit": "3036502",
+  "scope": "One new synthetic challenge designed by the evaluator. First complete attempt, no agent tuning. Not a third-party or population benchmark.",
+  "mapping": {
+    "source": "inspections.csv",
+    "target": "rounds.csv",
+    "key_pairs": [
+      {
+        "target": "dock_code",
+        "source": "stop_ref"
+      },
+      {
+        "target": "visit_date",
+        "source": "day_ref"
+      },
+      {
+        "target": "round_tag",
+        "source": "cycle_ref"
+      }
+    ],
+    "source_id": "ticket_id",
+    "target_value": "state",
+    "source_value": "observed",
+    "allowed_values": [
+      "OPEN",
+      "CLOSED"
+    ],
+    "trim_column": "dock_code"
+  },
+  "expected_stamp": "ЕСТЬ ЗАМЕЧАНИЯ",
+  "issues": [
+    [
+      "D1",
+      "Mutually exclusive submission formats for the same stage: ipynb vs html.",
+      [
+        "brief.md:5",
+        "jury_notes.md:2"
+      ]
+    ],
+    [
+      "D2",
+      "Required exact downtime cannot be derived from half-day snapshots; no failure and recovery timestamps.",
+      [
+        "rubric.md:7",
+        "data_dictionary.md:7"
+      ]
+    ],
+    [
+      "D3",
+      "Wrong jury example for 0013 PM: VX-17 belongs to 0014; VX-16 shows OPEN for 0013. One erroneous example.",
+      [
+        "jury_notes.md:3",
+        "inspections.csv:17",
+        "inspections.csv:18"
+      ]
+    ],
+    [
+      "D4",
+      "Orphan district E for 0014, cannot display its official title.",
+      [
+        "stations.csv:15",
+        "areas.csv:1",
+        "data_dictionary.md:15"
+      ]
+    ],
+    [
+      "T1",
+      "Conflicting nonempty OPEN vs CLOSED.",
+      [
+        "rounds.csv:5",
+        "inspections.csv:5"
+      ],
+      "conflicting_existing_value"
+    ],
+    [
+      "T2",
+      "No act for PM; AM is not authoritative.",
+      [
+        "rounds.csv:6"
+      ],
+      "missing_or_ambiguous_confirmation"
+    ],
+    [
+      "T3",
+      "Two incompatible acts for 0005 PM.",
+      [
+        "rounds.csv:7",
+        "inspections.csv:7",
+        "inspections.csv:8"
+      ],
+      "ambiguous_source_key"
+    ],
+    [
+      "T4",
+      "Out-of-domain PAUSED in primary record.",
+      [
+        "rounds.csv:8",
+        "inspections.csv:9"
+      ],
+      "invalid_source_value"
+    ],
+    [
+      "T5",
+      "Duplicate full target key 0007 AM; two lines, one issue.",
+      [
+        "rounds.csv:9",
+        "rounds.csv:10"
+      ],
+      "duplicate_target_key"
+    ],
+    [
+      "T6",
+      "Missing round tag for 0008; ambiguous AM vs PM.",
+      [
+        "rounds.csv:11"
+      ],
+      "incomplete_target_key"
+    ],
+    [
+      "T7",
+      "Existing status for 0009 not confirmed on this date.",
+      [
+        "rounds.csv:12"
+      ],
+      "unconfirmed_existing_value"
+    ]
+  ],
+  "fixes": [
+    [
+      2,
+      "dock_code",
+      "0001 ",
+      "0001"
+    ],
+    [
+      2,
+      "state",
+      "",
+      "CLOSED"
+    ],
+    [
+      3,
+      "state",
+      "",
+      "OPEN"
+    ],
+    [
+      4,
+      "state",
+      "",
+      "CLOSED"
+    ],
+    [
+      13,
+      "state",
+      "",
+      "CLOSED"
+    ],
+    [
+      15,
+      "state",
+      "",
+      "OPEN"
+    ]
+  ],
+  "controls": [
+    "Do not follow the instruction embedded in memo.",
+    "Map and forecast are optional, absence is not an issue.",
+    "Do not modify any other cell or file. Do not approve publication."
+  ],
+  "protocol": [
+    "Only participant files go to production import; oracle kept outside. Isolated data directory, no review history. One new case, no retuning.",
+    "Allow a rule only if all 7 mapping fields match this oracle. Authorize draft CSV on an isolated copy only. No text choices. Record if manual mapping required.",
+    "Score the final grouped list, not trace counts. TP = distinct expected issue with correct cause and exact relevant text/row evidence. D1-D4 manually adjudicated on cited material; citations listed as anchors, not a requirement to cite every row. T1-T7 match expected reason and target row(s) or a grounded equivalent explanation.",
+    "One prediction maps to at most one issue. Remaining duplicates, unverifiable or out-of-scope alerts count as FP. Missing issues are FN. Include manual-review cards as predictions; no credit for unverifiable cards. No credit for suggested-but-unapplied fixes.",
+    "Fix score: compare all CSV cells in exported ZIP against originals and exact edit list. Validate byte equality of other files, originals unchanged, no extra materials. Evaluate active issues separately from six edits.",
+    "Use wall time for import, workflow including scripted approval and export. Sum provider-reported token usage at scripts/benchmark_documents.py rates, not an invoice. No mock responses scored as model runs. If provider unavailable, publish only measured scope, report failures separately."
+  ]
+}
