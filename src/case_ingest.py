@@ -129,7 +129,7 @@ def import_case(root, payload):
                         'original_sha256': hashlib.sha256(raw).hexdigest(), 'view_sha256': hashlib.sha256(converted).hexdigest()})
     if not any(Path(n).suffix.lower() in {'.md', '.txt'} for n in views):
         raise ValueError('Добавьте условия кейса в MD, TXT или DOCX, чтобы сопоставить требования с данными.')
-    scope = ['# Состав загруженного кейса', '', 'Роли файлов указаны пользователем и не задают разрешения на исправления.',
+    scope = ['# Состав загруженного кейса', '', 'Роли файлов служат для навигации и не задают разрешения на исправления.',
              'Оригиналы сохранены отдельно без изменений. DOCX представлен текстом абзацев и строк таблиц; номера строк относятся к текстовой версии.',
              'Внешние ссылки не открывались. Наличие файла не означает, что он уже проверен.', '']
     scope.extend(json.dumps({'original': m['original'], 'view': m['view'], 'role': ROLES[m['role']]}, ensure_ascii=False) for m in mapping)
@@ -162,3 +162,44 @@ def import_case(root, payload):
             raise
     return {'id': case_id, 'name': title.strip(), 'materials': mapping, 'originals_preserved': True,
             'model_called': False, 'warnings': ['Таблицы доступны для анализа; правила автоматического сопоставления для нового кейса ещё не настроены.'] if any(n.lower().endswith('.csv') for n in views) else []}
+
+
+def unpack_materials(payload):
+    """Expand in memory, never extract paths, and leave final validation to import_case."""
+    if not isinstance(payload, dict) or set(payload) != {'content'} or not isinstance(payload['content'], str):
+        raise ValueError('Нужен один ZIP с материалами.')
+    files, seen, total = [], set(), 0
+    try:
+        data = base64.b64decode(payload['content'], validate=True)
+        if len(data) > MAX_TOTAL:
+            raise ValueError('Архив превышает 5 МБ.')
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            if len(archive.infolist()) > 100:
+                raise ValueError('Слишком много записей в ZIP.')
+            for info in archive.infolist():
+                parts = info.filename.split('/')
+                if any(part in {'.', '..'} for part in parts) or not parts[0] or '\\' in info.filename or (info.external_attr >> 28) == 10:
+                    raise ValueError('В архиве есть небезопасный путь или ссылка.')
+                if info.is_dir() or '__MACOSX' in parts or parts[-1] == '.DS_Store' or parts[-1].startswith('._'):
+                    continue
+                name = unicodedata.normalize('NFC', parts[-1])
+                if name.casefold() in seen:
+                    raise ValueError('В архиве повторяется имя файла: ' + name)
+                if Path(name).suffix.lower() not in {'.md', '.csv', '.txt', '.docx'}:
+                    raise ValueError('Неподдерживаемый файл в ZIP: ' + name)
+                total += info.file_size
+                if not 0 < info.file_size <= MAX_FILE or total > MAX_TOTAL or len(files) >= MAX_FILES:
+                    raise ValueError('Лимит: 20 непустых файлов, до 500 КБ каждый, 5 МБ суммарно.')
+                if info.flag_bits & 1 or info.compress_type not in (zipfile.ZIP_DEFLATED, zipfile.ZIP_STORED):
+                    raise ValueError('Нужен обычный ZIP без пароля.')
+                with archive.open(info) as file:
+                    raw = file.read(MAX_FILE + 1)
+                    if len(raw) != info.file_size:
+                        raise ValueError('Неверный размер файла в архиве.')
+                files.append({'name': name, 'content': base64.b64encode(raw).decode('ascii')})
+                seen.add(name.casefold())
+    except (zipfile.BadZipFile, RuntimeError, EOFError, binascii.Error, UnicodeError, OSError) as exc:
+        raise ValueError('Не удалось прочитать ZIP с материалами.') from exc
+    if not files:
+        raise ValueError('В архиве нет материалов.')
+    return {'files': files}

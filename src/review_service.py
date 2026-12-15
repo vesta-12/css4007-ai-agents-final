@@ -23,6 +23,7 @@ class ReviewService:
         self.document_model = document_model or model
         self.lock = threading.RLock()
         self.jobs = {}
+        self.flow_owner = None
 
     def archive_path(self, run_id):
         if not isinstance(run_id, str) or not re.fullmatch('[a-f0-9]{32}', run_id):
@@ -123,8 +124,8 @@ class ReviewService:
             overview['next_steps'].sort(key=lambda p: (p['phase'], p['mode'], p['index']))
             return overview
 
-    def case_report(self, case_id, name):
-        from case_report import assemble, render_html
+    def validated_report(self, case_id, name):
+        from case_report import assemble
         with self.lock:
             snapshot = CaseRun(case_id)
             overview = self.overview(case_id)
@@ -137,7 +138,13 @@ class ReviewService:
                 record = self.public_job(rid, job) if job else self.archived(rid, mask_export=False)
                 records.append(copy.deepcopy(dict(record, sources_current=review['state'] != 'stale')))
             report = assemble(snapshot, name, records, overview)
-            raw = render_html(report).encode('utf-8')
+            return report
+
+    def case_report(self, case_id, name):
+        from case_report import render_html
+        with self.lock:
+            snapshot = CaseRun(case_id)
+            raw = render_html(self.validated_report(case_id, name)).encode('utf-8')
             snapshot.check_sources()
             return 'otk-' + case_id + '-report.html', raw
 
@@ -152,33 +159,42 @@ class ReviewService:
             self.persist(run.run_id)
         return run.run_id
 
-    def configure(self, body):
+    def check_owner(self, owner):
+        if self.flow_owner and self.flow_owner != owner:
+            raise ValueError("Идёт общая проверка. Дождитесь её завершения.")
+
+    def configure(self, body, *, owner=None):
         from reconciliation_config import save
         with self.lock:
+            self.check_owner(owner)
             if any(job['state'] == 'running' for job in self.jobs.values()):
                 raise ValueError('Дождитесь завершения текущей проверки перед изменением правил.')
             return save(bondscope.ROOT, body)
 
-    def start(self, case_id, allow_repairs=False, mode="tables"):
+    def start(self, case_id, allow_repairs=False, mode="tables", *, owner=None, retry_from=None):
         if mode not in ("tables", "documents") or (mode == "documents" and allow_repairs):
             raise ValueError("Invalid review mode or permission")
         if type(allow_repairs) is not bool:
             raise ValueError("Expected an explicit repair choice")
         with self.lock:
+            self.check_owner(owner)
             if any(j["state"] == "running" for j in self.jobs.values()):
                 raise ValueError("A review is already running")
             if len(self.jobs) >= 20:
-                raise ValueError("Session capacity reached; restart server after saving results")
+                oldest = next((key for key, job in self.jobs.items() if job.get('history_saved')), None)
+                if not oldest:
+                    raise ValueError("Не удалось сохранить историю. Проверьте место на диске.")
+                del self.jobs[oldest]
             run = CaseRun(case_id)
             if mode == "tables" and not run.profile and case_id != "attendance_demo":
                 raise ValueError("Сначала настройте сопоставление таблиц; сохранённые правила могли устареть.")
             self.jobs[run.run_id] = {"run": run, "mode": mode, "state": "running", "stage": "queued",
                                      "events": [], "result": None, "decisions": {}, "error": None, "created_at": time.time()}
-            worker = threading.Thread(target=self.execute, args=(run, allow_repairs, mode), daemon=True)
+            worker = threading.Thread(target=self.execute, args=(run, allow_repairs, mode, retry_from), daemon=True)
             worker.start()
             return run.run_id
 
-    def execute(self, run, allow_repairs, mode="tables"):
+    def execute(self, run, allow_repairs, mode="tables", retry_from=None):
         def update(event):
             with self.lock:
                 job = self.jobs[run.run_id]
@@ -186,7 +202,11 @@ class ReviewService:
                 job["events"].append(copy.deepcopy(event))
         try:
             with self.client_factory() as client:
-                result = self.document_reviewer(client, self.document_model, run, update) if mode == "documents" else run_agent(client, self.model, run.case_id, DEFAULT_GOAL,
+                if mode == 'documents' and retry_from:
+                    from document_quality import recheck_unresolved
+                    result = recheck_unresolved(client, self.get(retry_from), run, update)
+                else:
+                    result = self.document_reviewer(client, self.document_model, run, update) if mode == "documents" else run_agent(client, self.model, run.case_id, DEFAULT_GOAL,
                                    max_steps=20, max_calls=24, allow_repairs=allow_repairs,
                                    case_run=run, on_event=update)
             with self.lock:

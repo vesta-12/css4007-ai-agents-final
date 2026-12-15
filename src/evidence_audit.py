@@ -92,6 +92,8 @@ AUDIT_PROMPT = (
     "If sources explicitly permit leaving ambiguous records to the organizer, do not demand an automatic resolution rule as a missing requirement. "
     "Read permission for method explanations and unresolved cases as part of the contract. Do not elevate optional editorial improvements to defects. "
     "A risk must remain a risk; a question must not assert a real event. An uninspected external form is unknown. "
+    "The runtime file inventory, when present, is exhaustive ONLY for the uploaded copy. It can establish that a named file was not supplied, "
+    "but not that it never existed, that its contents are missing in other formats, or that an external resource is unavailable. "
     "Absence from these excerpts does not prove absence everywhere. Use needs_context only if you cannot judge whether the candidate's assertions are grounded. "
     "A candidate that correctly states uncertainty and asks a conditional question is supported as a QUESTION; do not require the unknown answer to exist. "
     "Review action, question and proposed_wording separately: no invented section numbers, commitments, dates, payouts or rule changes. "
@@ -125,6 +127,12 @@ def audit_checks(client, checks, passages, model=None, coverage=None):
                'complete_files': [n for n in (coverage or {}) if coverage[n] == 'read' and
                                   all(r in visible for r, p in passages.items() if p['file'] == n)],
                'passages': {r: p['quote'] for r, p in visible.items()}, 'calculations': document_facts(visible)}
+    if coverage is not None:
+        payload['runtime_file_inventory'] = sorted(coverage)
+        for candidate, check in zip(candidates, checks):
+            candidate['filenames_absent_from_this_copy'] = [
+                n for n in check.get('missing_materials', [])
+                if n not in coverage and any(n in r['quote'] for r in check['evidence'])]
     response = client.chat.completions.create(model=model, messages=[{'role': 'system', 'content': AUDIT_PROMPT},
         {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False)}], response_format=schema,
         **completion_options(model, 6000), timeout=180)

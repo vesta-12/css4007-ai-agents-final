@@ -101,6 +101,35 @@ def next_tool_choice(run, allow_repairs):
     return 'auto'
 
 
+def tools_for_turn(run, allow_repairs):
+    """Constrain repair calls to IDs from the latest verified revision."""
+    tools = tools_for(run.case_id)
+    choice = next_tool_choice(run, allow_repairs)
+    if choice == 'auto' or choice['function']['name'] != 'repair_table':
+        return tools
+    current = next(t['result'] for t in reversed(run.trace) if t['tool'] == 'inspect_table'
+                   and t['result'].get('reconciliation_checked') and t['result']['revision'] == run.revision)
+    candidates = [f for f in current['findings'] if f['repairable']]
+    props = next(t['function']['parameters']['properties'] for t in tools if t['function']['name'] == 'repair_table')
+    props['finding_id']['enum'] = [f['finding_id'] for f in candidates]
+    props['rule']['enum'] = sorted({f['rule'] for f in candidates})
+    return tools
+
+
+def model_observation(name, result):
+    """Keep the complete trace locally; avoid resending long policy quotes for each row."""
+    if name != 'inspect_table' or not result.get('reconciliation_checked'):
+        return result
+    from collections import Counter
+    fields = ('finding_id', 'line', 'column', 'repairable', 'rule', 'reason', 'before', 'after')
+    rows = result['findings']
+    return {'revision': result['revision'], 'reconciliation_checked': True,
+            'findings_truncated': result.get('findings_truncated', False),
+            'findings': [{k:f.get(k) for k in fields} for f in rows if f['repairable']],
+            'unresolved_by_reason': dict(Counter(f['reason'] for f in rows if not f['repairable'])),
+            'remaining_count': len(rows)}
+
+
 def final_format(step_ids):
     return {"type": "json_schema", "json_schema": {
         "name": "review_summary", "strict": True, "schema": {
@@ -135,6 +164,8 @@ def run_agent(client, model, case_id, goal, max_steps=10, max_calls=12, allow_re
             "Drafts are automatically used by inspect_table. Missing or conflicting confirmations must stay unresolved. "
             "No invented data, arbitrary code execution, source modifications or publishing. "
             "For attendance_demo inspect both files, read declared roles and run the baseline. "
+            "In each table inspection, findings lists only actionable entries. Other issues are summarized by unresolved_by_reason. "
+            "Use only the most recent inspection IDs. All IDs expire after any edit. Never claim that an empty actionable list means all issues are resolved. "
             "Tools execute in Python; do not claim actions before their results. "
             "When done output JSON summary and result_steps referencing actual successful tool step numbers. "
             "Use results for counts and values. Report remaining gaps and narrow coverage. "
@@ -154,7 +185,7 @@ def run_agent(client, model, case_id, goal, max_steps=10, max_calls=12, allow_re
         successful = [t["step"] for t in run.trace if t["result"].get("status") != "error"]
         try:
             response = client.chat.completions.create(
-                model=model, messages=messages, tools=tools_for(case_id), tool_choice=next_tool_choice(run, allow_repairs),
+                model=model, messages=messages, tools=tools_for_turn(run, allow_repairs), tool_choice=next_tool_choice(run, allow_repairs),
                 parallel_tool_calls=False, response_format=final_format(successful), **completion_options(model, tools=True), timeout=120)
         except APIError as exc:
             stop, error = "api_error", type(exc).__name__
@@ -215,7 +246,7 @@ def run_agent(client, model, case_id, goal, max_steps=10, max_calls=12, allow_re
             run.trace.append(event)
             progress("tool_complete", event=event, tool_calls=calls)
             messages.append({"role": "tool", "tool_call_id": call.id,
-                             "content": json.dumps({"step": calls, **result}, ensure_ascii=False)})
+                             "content": json.dumps({"step": calls, **model_observation(name, result)}, ensure_ascii=False)})
             if result.get("status") == "error":
                 signature = json.dumps([name, arguments], sort_keys=True)
                 failures[signature] = failures.get(signature, 0) + 1

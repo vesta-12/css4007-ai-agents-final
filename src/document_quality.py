@@ -88,3 +88,57 @@ def review_documents_quality(client, model, run, on_event=None):
     if on_event:
         on_event({'stage': 'finished', 'revision': run.revision})
     return result
+
+def recheck_unresolved(client, previous, run, on_event=None):
+    """Re-audit only pending candidates of this exact material version."""
+    from case_tools import fingerprint
+    hashes = {name: fingerprint(data) for name, data in run.raw.items()}
+    if (previous.get('case_id') != run.case_id or previous.get('source_hashes') != hashes
+            or previous.get('mode') != 'documents' or previous.get('state') != 'finished'):
+        raise ValueError('Предыдущая проверка не соответствует загруженной версии.')
+    result = copy.deepcopy(previous['result'])
+    outcome = result['outcome']
+    checks = seal_references(outcome['document_checks'], run)
+    pending = [i for i, c in enumerate(checks) if c.get('semantic_status') == 'unresolved']
+    if not pending or result.get('strategy') not in ('analysis_then_grounding', 'focused_recheck'):
+        raise ValueError('Нет подходящих выводов для перепроверки.')
+    candidates = []
+    for i in pending:
+        check = copy.deepcopy(checks[i])
+        check.update(check.pop('unverified_candidate'))
+        check.pop('semantic_status')
+        check.pop('semantic_review')
+        candidates.append(check)
+    passages, coverage = collect_sources(run)
+    result.update(run_id=run.run_id, previous_run_id=previous['run_id'], model_calls=1,
+                  strategy='focused_recheck', rechecked_indexes=pending)
+    if on_event:
+        on_event({'stage': 'verifying', 'revision': 0, 'indexes': pending})
+    try:
+        decisions, _ = audit_checks(client, candidates, passages, coverage=coverage)
+        replacements = seal_references(apply_audit(candidates, decisions), run)
+        for index, replacement in zip(pending, replacements):
+            replacement['semantic_review']['index'] = index
+            checks[index] = replacement
+        outcome['grounding_audits'] = [{'stage': 'focused_recheck', 'original_indexes': pending, 'decisions': decisions}]
+        outcome.update(verification_error=None, verification_error_stage=None)
+    except Exception as exc:
+        # Do not discard previously checked findings on a temporary provider failure.
+        outcome.update(verification_error=type(exc).__name__, verification_error_stage='focused_recheck')
+        outcome['grounding_audits'] = []
+    unresolved = sum(c.get('semantic_status') != 'model_reviewed' for c in checks)
+    issues = sum(c['status'] != 'supported' for c in checks)
+    partial = unresolved or any(v != 'read' for v in coverage.values())
+    outcome.update(document_checks=checks, issue_count=issues, supported_count=len(checks)-issues,
+                   unresolved_count=unresolved, coverage=coverage,
+                   status='partial' if partial else 'needs_input' if issues else 'checked')
+    outcome['limitations'] = [
+        f'Повторно проверено выводов: {len(pending)}. Остальные заимствованы из предыдущей проверки той же версии.',
+        f'Из {len(checks)} выводов требуют уточнения: {unresolved}. Предложения не изменяют исходники.']
+    outcome['review_stages'] = [{'id':'focused_recheck', 'title':'Проверка спорных выводов',
+                                 'state':'partial' if partial else 'completed', 'candidate_ids':pending}]
+    result['stop_reason'] = 'verification_incomplete' if partial else 'model_finished'
+    run.check_sources()
+    if on_event:
+        on_event({'stage': 'finished', 'revision': 0})
+    return result
