@@ -51,8 +51,7 @@ def validate(root, payload):
         raise ValueError('Неполная настройка сопоставления.')
     case_id = payload['case_id']
     config, _ = paths(root, case_id)
-    from case_profiles import PROFILES
-    if case_id in PROFILES or case_id == 'attendance_demo':
+    if fixed_profile(root, case_id) or case_id == 'attendance_demo':
         raise ValueError('Для этого демонстрационного кейса правила закреплены в проекте.')
     if payload['base_revision'] != revision(config):
         raise ValueError('Настройка изменилась. Откройте её заново.')
@@ -123,7 +122,21 @@ def profile_and_text(data):
     return profile, text
 
 
+def fixed_profile(root, case_id):
+    from case_profiles import PROFILES
+    if case_id in PROFILES:
+        return case_id
+    from case_ingest import case_metadata
+    key = case_metadata(root, case_id).get('revision', {}).get('fixed_profile')
+    return key if isinstance(key, str) and key in PROFILES else None
+
+
 def load_profile(root, case_id):
+    import copy
+    from case_profiles import PROFILES
+    key = fixed_profile(root, case_id)
+    if key:
+        return copy.deepcopy(PROFILES[key])
     try:
         config, policy = paths(root, case_id)
         if not config.is_file() or config.stat().st_size > 50000: return None
@@ -142,12 +155,12 @@ def settings(root, case_id):
     from case_profiles import PROFILES
     config, _ = paths(root, case_id)
     tables, hashes = table_sources(root, case_id)
-    fixed = case_id in PROFILES or case_id == 'attendance_demo'
+    fixed = bool(fixed_profile(root, case_id)) or case_id == 'attendance_demo'
     saved = None
     if not fixed and config.is_file() and config.stat().st_size <= 50000:
         try: saved = json.loads(config.read_text()).get('configuration')
         except (ValueError, AttributeError): pass
-    active = load_profile(root, case_id) if not fixed else PROFILES.get(case_id)
+    active = load_profile(root, case_id) if not fixed else PROFILES.get(fixed_profile(root, case_id))
     return {'case_id': case_id, 'tables': tables, 'source_hashes': hashes, 'base_revision': revision(config),
             'configuration': saved, 'locked': fixed, 'status': 'fixed' if fixed else 'active' if active else 'stale' if config.exists() else 'not_configured'}
 

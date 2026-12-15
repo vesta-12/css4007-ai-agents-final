@@ -83,7 +83,8 @@ class CaseFlow:
             suggestion = propose(run)
             if not suggestion:
                 skipped.append('tables')
-        if run.case_id == 'bondscope':
+        from reconciliation_config import fixed_profile
+        if fixed_profile(bondscope.ROOT, run.case_id) == 'bondscope':
             plan.append('spread')
         retry_from = None
         if state.get('focused_retry') and not suggestion:
@@ -124,7 +125,7 @@ class CaseFlow:
             self.update(state, mode)
             if mode == 'spread':
                 with self.reviews.client_factory() as client:
-                    report = evidence.review(client, self.reviews.model)
+                    report = evidence.review(client, self.reviews.model, snapshot.case_id)
                 rid = self.reviews.record_spread(snapshot, report, self.reviews.model)
             else:
                 rid = self.reviews.start(state['case_id'], mode=mode, owner=state['flow_id'],

@@ -76,9 +76,9 @@ def review_format(passages):
     }}
 
 
-def review(client, model):
+def review(client, model, case_id=bondscope.CASE):
     sources = [
-        find_evidence(bondscope.CASE, name, "")
+        find_evidence(case_id, name, "")
         for name in DOCUMENTS + TABLES
     ]
 

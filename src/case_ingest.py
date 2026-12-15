@@ -78,7 +78,7 @@ def case_metadata(root, case_id):
         return {}
 
 
-def import_case(root, payload):
+def import_case(root, payload, *, revision=None):
     root = Path(root).resolve()
     if not isinstance(payload, dict) or set(payload) != {'name', 'files'}:
         raise ValueError('Укажите название и материалы кейса.')
@@ -154,6 +154,9 @@ def import_case(root, payload):
             for name, raw in originals.items(): (private / 'originals' / name).write_bytes(raw)
             for name, raw in views.items(): (staging / name).write_bytes(raw)
             metadata = {'id': case_id, 'name': title.strip(), 'materials': mapping}
+            # Only internal versioning may supply lineage, never a browser upload.
+            if revision is not None:
+                metadata['revision'] = revision
             (private / 'metadata.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2))
             folder.parent.mkdir(parents=True, exist_ok=True)
             staging.rename(folder)

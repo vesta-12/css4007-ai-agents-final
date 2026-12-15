@@ -11,7 +11,8 @@ import bondscope
 from case_tools import CaseRun, fingerprint, table_bytes
 from review_agent import DEFAULT_GOAL, run_agent
 from document_review import review_documents
-from case_profiles import reconciliation_profile, PROFILES
+from case_profiles import reconciliation_profile
+from reconciliation_config import fixed_profile
 from case_overview import build_overview
 
 
@@ -107,10 +108,11 @@ class ReviewService:
                 record['sources_current'] = record.get('source_hashes') == hashes
                 if record['mode'] == 'tables':
                     record['sources_current'] &= (record.get('profile_hash') == profile_hash and (snapshot.profile is not None or case_id == 'attendance_demo'))
+            fixed = fixed_profile(bondscope.ROOT, case_id)
             caps = {'documents': True, 'tables': reconciliation_profile(case_id) is not None or case_id == 'attendance_demo',
-                    'spread': case_id == 'bondscope',
+                    'spread': fixed == 'bondscope',
                     'has_csv': any(n.lower().endswith('.csv') for n in snapshot.raw),
-                    'can_configure': case_id not in PROFILES and case_id != 'attendance_demo' and sum(n.lower().endswith('.csv') for n in snapshot.raw) >= 2}
+                    'can_configure': not fixed and case_id != 'attendance_demo' and sum(n.lower().endswith('.csv') for n in snapshot.raw) >= 2}
             overview = build_overview(case_id, list(records.values()), caps)
             from action_plans import plans_for_record
             overview['next_steps'] = []

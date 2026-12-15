@@ -1,4 +1,6 @@
 """Portable factual case report. No model calls, network assets or source edits."""
+from pathlib import Path
+from reconciliation_config import canonical, digest
 import copy
 import csv
 import json
@@ -37,6 +39,19 @@ def assemble(run, name, records, overview):
     hashes = {n: fingerprint(raw) for n, raw in run.raw.items()}
     for material in run.materials:
         report['materials'].append(dict(material, sha256=hashes[material['file']]))
+    # Identify the participant-facing files, not local mapping notes or the
+    # extracted text of a Word document. Keep all source hashes for citations.
+    from case_ingest import case_metadata, SCOPE_NAME
+    from reconciliation_config import POLICY_FILE
+    meta = case_metadata(run.folder.parents[1], run.case_id)
+    public = {n: h for n, h in hashes.items() if n not in (SCOPE_NAME, POLICY_FILE)}
+    originals = meta.get('materials', [])
+    if originals and {m['view']: m['view_sha256'] for m in originals} == public:
+        public = {m['original']: m['original_sha256'] for m in originals}
+    report['source_version'] = digest(canonical(public))
+    report['revision'] = meta.get('revision')
+    report['unmapped'] = (sum(n.lower().endswith('.csv') for n in hashes) >= 2 and
+                          not overview['capabilities'].get('tables'))
     reference_ids = {}
 
     def cite(ref):
@@ -153,7 +168,20 @@ def assemble(run, name, records, overview):
     return report
 
 
-def render_html(report):
+def report_stamp(report, *, text_changed=False, included_cells=None):
+    if text_changed:
+        return 'НУЖНА ПЕРЕПРОВЕРКА'
+    if (report['unmapped'] or not report['counts_complete'] or
+            (included_cells is not None and report['counts']['draft_cells'] != included_cells)):
+        return 'ПРОВЕРКА НЕПОЛНАЯ'
+    if report['status'] != 'reviewed':
+        return 'ЕСТЬ ЗАМЕЧАНИЯ'
+    if included_cells is None and report['counts']['draft_cells']:
+        return 'ЕСТЬ ПРАВКИ'
+    return 'ПРОВЕРЕНО'
+
+
+def render_html(report, manifest=None):
     """Escape all participant/model text. Only locally generated citation anchors are links."""
     def text(value):
         if value is None: return '—'
@@ -167,19 +195,49 @@ def render_html(report):
         return '<div class="sources">' + ' · '.join('<a href="#' + key + '">' + text(refs[key]['file']) + ':' + str(refs[key]['line']) + '</a>' for key in item.get('references', [])) + '</div>'
     def table(headers, rows):
         return '<div class="table-wrap"><table><thead><tr>' + ''.join('<th>'+text(h)+'</th>' for h in headers) + '</tr></thead><tbody>' + ''.join('<tr>'+''.join('<td>'+text(c)+'</td>' for c in row)+'</tr>' for row in rows) + '</tbody></table></div>'
-    body = '<header><div class="brand">ОТК.ai <span>ОТЧЁТ ПО КЕЙСУ</span></div><h1>'+text(report['name'])+'</h1>'
-    body += para('Кейс: '+report['case_id']+' · Сформирован: '+report['generated_at'], 'muted')
-    body += '<strong class="badge">'+text(STATES[report['status']])+'</strong></header>'
-    body += para('Отчёт собран из сохранённых проверок без нового обращения к модели. Готовность кейса к публикации автоматически не подтверждается.', 'notice')
-    body += '<nav><a href="#summary">Сводка</a><a href="#results">Результаты</a><a href="#sources">Цитаты</a><a href="#versions">Версии материалов</a><a href="#history">История</a></nav>'
-    body += '<section id="summary"><h2>Сводка</h2>'
+    packaged = manifest is not None
+    included = manifest or {}
+    seal = included.get('version', report['source_version'])
+    stamp = included.get('stamp', report_stamp(report))
+    generated = datetime.fromisoformat(report['generated_at']).strftime('%d.%m.%Y · %H:%M UTC')
+    heading = 'Проверка комплекта' if packaged else 'Отчёт о проверке'
+    body = '<header><div class="intro"><div class="brand">ОТК.ai <span>'+heading+'</span></div>'
+    version = report.get('revision') or {}
+    body += '<h1>'+text(version.get('base', report['name']))+'</h1>'
+    body += para(('Исправленная копия · ' if version else '')+generated, 'muted')+'</div>'
+    body += ('<div class="seal"><div>ОТК<span>.ai</span></div><b>'+text(stamp)+'</b>'
+             '<small>№ '+text(seal[:8].upper())+'</small></div></header>')
+    if report['unmapped']:
+        body += para('Сверка таблиц не настроена. Проверены только доступные требования.', 'notice')
+    if included.get('text_changes'):
+        body += '<section class="notice"><h3>Изменения в копии</h3>'
+        body += para('Выводы относятся к исходным документам. Перепроверьте новую версию после текстовых правок.')
+        for edit in included['text_changes']:
+            body += '<h4>'+text(edit['file'])+' · строка '+text(edit['line'])+'</h4>'
+            body += '<p><del>'+text(edit['before'])+'</del><br><ins>'+text(edit['after'])+'</ins></p>'
+        body += '</section>'
+    elif not packaged and report['counts']['draft_cells']:
+        body += para('Сводка учитывает проверенные черновики. Исходные таблицы не менялись.', 'notice')
+    body += '<nav><a href="#summary">Сводка</a><a href="#results">Результаты</a><a href="#sources">Цитаты</a><a href="#versions">Версии</a><a href="#history">История</a></nav>'
+    body += '<section id="summary"><h2>Сводка</h2><div class="figures">'
+    for k,label in [('problems','Противоречия'), ('missing_inputs','Данные к уточнению'),
+                    ('questions','Вопросы'), ('draft_cells','Правки в таблицах')]:
+        body += '<div><b>'+text(report['metrics'][k]['value'])+'</b>'+label+'</div>'
+    body += '</div>'
+    if not report['counts_complete']:
+        body += para('Проверка неполная. Прочерк означает, что итог ещё не установлен.', 'muted')
+    first = next((f for s in report['sections'] for f in s['findings']
+                  if f['status'] not in ('supported', 'no_issue') and f.get('action')), None)
+    if first and not included.get('text_changes'):
+        body += '<div class="priority"><h4>'+text(first['title'])+'</h4>'+para(first['action'])+'</div>'
+    body += '<details><summary>Как читать сводку и какие проверки выполнены</summary>'
     body += table(['Показатель', 'Количество'], [(label, report['metrics'][key]['value']) for key, label in (
         ('problems','Проблемы и противоречия'),('missing_inputs','Недостающие данные'),('questions','Вопросы и уточнения'),
         ('draft_cells','Изменённые ячейки в черновиках'),('approved_drafts','Принятые версии черновиков'))])
     body += para(' '.join(report['notes']), 'muted')
     if report['pending_review_count']:
         body += para('Выводов на ручной проверке: ' + str(report['pending_review_count']) + '. Они включены в вопросы и уточнения; наличие проблемы ещё не подтверждено.', 'notice')
-    body += table(['Проверка','Состояние','Модель','Запуск'], [(MODES[s['mode']],STATES.get(s['state'],s['state']),s['model'] or '—',s['run_id'] or '—') for s in report['sections']])+'</section>'
+    body += table(['Проверка','Состояние','Модель','Запуск'], [(MODES[s['mode']],STATES.get(s['state'],s['state']),s['model'] or '—',s['run_id'] or '—') for s in report['sections']])+'</details></section>'
     body += '<section id="results"><h2>Результаты проверок</h2>'
     for section in report['sections']:
         body += '<section class="review"><h3>'+text(MODES[section['mode']])+'</h3>'+para(STATES.get(section['state'],section['state']), 'badge')
@@ -198,7 +256,7 @@ def render_html(report):
             if finding.get('proposal'): body += '<div class="notice"><h5>Предложение формулировки — не применено</h5>'+para(finding.get('target'))+para(finding['proposal'])+'</div>'
             body += links(finding)+'</article>'
         if section.get('next_steps'):
-            body += '<h4>План действий</h4>'+para('Порядок и адресаты рекомендованы. Запросы не отправлены; новые требования и данные не создавались.', 'muted')
+            body += '<details class="plans"><summary>План действий · '+str(len(section['next_steps']))+'</summary>'+para('Порядок и адресаты рекомендованы. Запросы не отправлены; новые требования и данные не создавались.', 'muted')
             for plan in section['next_steps']:
                 body += '<article><h4>'+text(plan['title'])+'</h4>'+para(plan['context'],'muted')
                 body += para('Кому адресовать: '+plan['owner'])+para('Следующее действие: '+plan['next_action'])
@@ -207,6 +265,7 @@ def render_html(report):
                 body += '<h5>Что сделает агент</h5>'+para(plan['agent_action'])+'<h5>Когда вопрос решён</h5>'+para(plan['done_when'])
                 if plan['request_text']: body += '<h5>Черновик запроса — не отправлен</h5><pre>'+text(plan['request_text'])+'</pre>'
                 body += '</article>'
+            body += '</details>'
         if section.get('baseline'): body += '<h4>Объявленный baseline</h4>'+table(['Показатель','Значение'],[(k,json.dumps(v,ensure_ascii=False)) for k,v in section['baseline'].items()])
         if section['changes']:
             body += '<h4>Проверенные изменения в копиях</h4>'+para('Исходники не перезаписаны. Принятие версии разрешает скачивание копии и не означает исправление всех замечаний.')
@@ -223,9 +282,11 @@ def render_html(report):
     if not report['references']: body += para('Включённых проверенных цитат нет.')
     body += '</section><section id="versions"><h2>Версии материалов на момент формирования</h2>'+table(['Файл','Роль','SHA-256'],[(m['file'],m['role'],m['sha256']) for m in report['materials']])+'</section>'
     body += '<section id="history"><h2>История запусков</h2>'+table(['Дата (UTC)','Проверка','Состояние на момент экспорта','ID запуска'],[(timestamp(h['created_at']),MODES[h['mode']],STATES.get(h['state'],h['state']) if h['sources_current'] else 'Прежние материалы или правила',h['run_id']) for h in report['history']])+'</section>'
-    body += '<footer><h2>Ограничения отчёта</h2>'+''.join(para(n) for n in report['notes'])+para('Отчёт — снимок на указанное время. Последующие изменения материалов и решений в него не попадут. Хеши позволяют сверить версии, но не являются электронной подписью.')+para('Для PDF откройте файл в браузере и выберите «Печать → Сохранить как PDF».','muted')+'</footer>'
+    body += '<footer><h2>Об отчёте</h2>'+para('Кейс: '+report['case_id'], 'muted')
+    body += para(('Версия комплекта: ' if packaged else 'Версия исходников: ')+seal, 'hash')
+    body += para('Штамп отражает результат проверки в указанном объёме. Решение о публикации принимает организатор.')
+    body += ''.join(para(n) for n in report['notes'])+para('Отчёт — снимок на указанное время. Последующие изменения материалов и решений в него не попадут. Хеши позволяют сверить версии, но не являются электронной подписью.')+para('Для PDF откройте файл в браузере и выберите «Печать → Сохранить как PDF».','muted')+'</footer>'
     return '''<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ОТК.ai — '''+text(report['name'])+'''</title><style>
-:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#f4f4f5;color:#24252a;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1000px;margin:36px auto;background:white;padding:48px;border:1px solid #e0e0e2;border-radius:14px}h1{font-size:34px;line-height:1.2;margin:24px 0 12px}h2{font-size:24px;margin:36px 0 16px}h3{font-size:19px}h4{font-size:16px;margin:0 0 10px}h5{font-size:14px;margin:14px 0 0}p{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0}.brand{font-size:23px;font-weight:700;letter-spacing:-.5px}.brand span{font-size:11px;letter-spacing:1.5px;margin-left:16px;color:#74747a}.muted,.hash{color:#66666f;font-size:13px}.hash{font-family:monospace;overflow-wrap:anywhere}.badge{display:inline-block;padding:4px 9px;background:#ededf0;border-radius:6px;font-size:13px}.notice{background:#f5f5f7;border-left:3px solid #98989d;padding:16px;border-radius:0 6px 6px 0}nav{display:flex;flex-wrap:wrap;gap:18px;margin:24px 0}a{color:#35353b;text-underline-offset:3px}article{padding:18px 0;border-bottom:1px solid #e5e5e8;break-inside:avoid}.review{margin:28px 0 42px}table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}th,td{padding:11px 9px;text-align:left;vertical-align:top;border-bottom:1px solid #ddd;overflow-wrap:anywhere}th{background:#f5f5f7;font-weight:600}pre,code{font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f5f7;padding:4px}pre{padding:16px}.sources{font-size:12px;margin-top:12px}footer{margin-top:40px;border-top:1px solid #ddd}.table-wrap{overflow-x:auto}@media(max-width:640px){main{margin:0;padding:22px;border:0;border-radius:0}h1{font-size:27px}.brand span{display:block;margin:4px 0}}@media print{@page{size:A4;margin:16mm}body{background:white;font-size:10pt}main{margin:0;padding:0;border:0;max-width:none}nav{display:none}h2,h3,h4{break-after:avoid}thead{display:table-header-group}tr{break-inside:avoid}.table-wrap{overflow:visible}a{text-decoration:none}pre{font-size:9pt}h1{font-size:24pt}}
-</style></head><body><main>'''+body+'</main></body></html>'
+'''+Path(__file__).with_name('report.css').read_text(encoding='utf-8')+'''</style></head><body><main>'''+body+'</main></body></html>'

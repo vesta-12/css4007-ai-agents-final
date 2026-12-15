@@ -20,20 +20,30 @@ function addMappingKey(target='',source=''){
 }
 function refreshTrim(){const current=$('mapping-trim').value;const keys=Array.from($('mapping-keys').querySelectorAll('[data-key-target]')).map(s=>s.value).filter(Boolean);mappingSelect('mapping-trim',keys,current,'Не удалять пробелы',true);}
 function mappingTableChanged(){
-  invalidateMapping();$('mapping-keys').innerHTML='';addMappingKey();
+  if(mappingDesk){
+    const target=$('mapping-target').value;
+    const names=mappingData.tables.map(t=>t.file).filter(n=>n!==target);
+    mappingSelect('mapping-source',names,names.length===1?names[0]:$('mapping-source').value,'Выберите источник');
+  }
+  invalidateMapping();$('mapping-keys').innerHTML='';
+  const common=mappingColumns('target').filter(v=>mappingColumns('source').includes(v)&&/_id$/i.test(v));
+  if(mappingDesk&&common.length===1)addMappingKey(common[0],common[0]);
+  else addMappingKey();
   mappingSelect('mapping-target-value',mappingColumns('target'),'');mappingSelect('mapping-source-value',mappingColumns('source'),'');
   mappingSelect('mapping-source-id',mappingColumns('source'),'','Номера строк CSV',true);
   $('mapping-authority').value='';$('mapping-allowed').value='';renderAllowedValues();
 }
+let mappingDesk;
 async function openMapping(){
-  if(state.busy)return;
+  if(mappingDesk?mappingDesk.busy():state.busy)return;
+  const info=mappingDesk?mappingDesk.info():state.info;
   try{
-    mappingData=await api('/api/reconciliation?case='+encodeURIComponent(state.info.id));
+    mappingData=await api('/api/reconciliation?case='+encodeURIComponent(info.id));
     if(mappingData.locked)throw Error('Для этого демонстрационного кейса правила закреплены в проекте.');
-    const c=mappingData.configuration||{};
+    const c=mappingDesk?.suggestion()||mappingData.configuration||{};
     mappingSelect('mapping-target',mappingData.tables.map(t=>t.file),c.target,'Выберите таблицу');
-    mappingSelect('mapping-source',mappingData.tables.map(t=>t.file),c.source,'Выберите источник');
-    $('mapping-case-name').textContent=state.info.name;
+    mappingSelect('mapping-source',mappingData.tables.map(t=>t.file).filter(n=>!mappingDesk||n!==c.target),c.source,'Выберите источник');
+    $('mapping-case-name').textContent=info.name;
     $('mapping-status').textContent=mappingData.status==='stale'?'Материалы или правила изменились. Проверьте настройку заново.':'Правила задаёт организатор. Модель не может сама назначить источник достоверным.';
     $('mapping-keys').innerHTML='';for(const p of c.key_pairs||[{}])addMappingKey(p.target,p.source);
     mappingSelect('mapping-target-value',mappingColumns('target'),c.target_value);
@@ -41,8 +51,12 @@ async function openMapping(){
     mappingSelect('mapping-source-id',mappingColumns('source'),c.source_id,'Номера строк CSV',true);
     mappingSelect('mapping-trim',(c.key_pairs||[]).map(p=>p.target),c.trim_column,'Не удалять пробелы',true);
     $('mapping-allowed').value=(c.allowed_values||[]).join('\n');$('mapping-authority').value=c.authority_note||'';
-    invalidateMapping();$('mapping-dialog').showModal();$('mapping-target').focus();
-  }catch(err){$('thread').insertAdjacentHTML('afterbegin','<p class="note">'+esc(err.message)+'</p>');}
+    invalidateMapping();$('mapping-dialog').showModal();
+    const body=$('mapping-dialog').querySelector('.mapping-body');
+    if(body)body.scrollTop=0;
+    $('mapping-dialog').querySelector('details').open=!!(c.trim_column||c.allowed_values?.length);
+    $('mapping-target').focus();
+  }catch(err){if(mappingDesk)return mappingDesk.error(err);$('thread').insertAdjacentHTML('afterbegin','<p class="note">'+esc(err.message)+'</p>');}
 }
 function mappingPayload(){
   const target=$('mapping-target').value,source=$('mapping-source').value;
@@ -54,11 +68,19 @@ function mappingPayload(){
     allowed_values:values.length?values:null,authority_note:$('mapping-authority').value,
     source_hashes:{[target]:mappingData.source_hashes[target],[source]:mappingData.source_hashes[source]},base_revision:mappingData.base_revision};
 }
-function setupMappingUI(){
+function setupMappingUI(adapter){
+  mappingDesk=adapter;
   const dialog=$('mapping-dialog');
   $('mapping-close').onclick=$('mapping-cancel').onclick=()=>{if(!mappingBusy)dialog.close();};
   dialog.addEventListener('cancel',e=>{if(mappingBusy)e.preventDefault();});
   $('mapping-target').onchange=$('mapping-source').onchange=mappingTableChanged;
+  if(mappingDesk)$('use-authority').onclick=()=>{
+    const file=$('mapping-source').value;
+    if(!file)return $('mapping-source').focus();
+    $('mapping-authority').value='Организатор подтверждает: «'+file+'» служит источником для проверки по выбранному ключу.';
+    invalidateMapping();
+    $('mapping-authority').focus();
+  };
   $('mapping-add-key').onclick=()=>{if($('mapping-keys').children.length>=5)return;invalidateMapping();addMappingKey();};
   $('mapping-fields').addEventListener('input',invalidateMapping);
   $('mapping-confirm').onchange=()=>{$('mapping-save').disabled=!$('mapping-confirm').checked;};
@@ -74,7 +96,12 @@ function setupMappingUI(){
         (result.sample.length?'<div class="csv-scroll"><table class="csv-table"><thead><tr><th>Строка</th><th>Поле</th><th>Было</th><th>Значение для проверки</th><th>Действие</th></tr></thead><tbody>'+result.sample.map(f=>'<tr><td>'+f.line+'</td><td>'+esc(f.column||'Ключ')+'</td><td>'+shownValue(f.before)+'</td><td>'+shownValue(f.after)+'</td><td>'+(f.repairable?'Можно исправить':'Нужно уточнить')+'<br><small>'+esc(mappingReasons[f.reason]||'Проверить запись')+'</small></td></tr>').join('')+'</tbody></table></div>':'<p>По выбранным правилам расхождений не найдено. Проверьте, что выбраны нужные поля и полный ключ.</p>')+
         '<p class="muted">'+(result.findings_count>20?'Показаны первые 20 замечаний. ':'')+result.notes.map(esc).join(' ')+'</p>';
       $('mapping-save').hidden=false;$('mapping-save').disabled=true;$('mapping-confirm-wrap').hidden=false;$('mapping-confirm').checked=false;
-    }catch(err){$('mapping-error').textContent=err.message;}
+      $('mapping-preview').scrollIntoView({block:'start'});
+    }catch(err){
+      if(!dialog.open&&mappingDesk)return mappingDesk.error(err);
+      $('mapping-error').textContent=err.message;
+      $('mapping-error').scrollIntoView({block:'nearest'});
+    }
     finally{mappingBusy=false;$('mapping-check').disabled=false;}
   };
   $('mapping-save').onclick=async()=>{
@@ -82,8 +109,14 @@ function setupMappingUI(){
     mappingBusy=true;$('mapping-save').disabled=true;$('mapping-fields').disabled=true;$('mapping-check').disabled=true;
     try{
       await postJSON('/api/reconciliation/save',{configuration:mappingPreview.configuration,preview_id:mappingPreview.preview_id,confirmed_authority:true});
-      dialog.close();await loadWorkspaceCase(mappingData.case_id);
-    }catch(err){$('mapping-error').textContent=err.message;}
+      dialog.close();
+      if(mappingDesk)await mappingDesk.saved();
+      else await loadWorkspaceCase(mappingData.case_id);
+    }catch(err){
+      if(!dialog.open&&mappingDesk)return mappingDesk.error(err);
+      $('mapping-error').textContent=err.message;
+      $('mapping-error').scrollIntoView({block:'nearest'});
+    }
     finally{mappingBusy=false;$('mapping-save').disabled=!$('mapping-confirm').checked;$('mapping-fields').disabled=false;$('mapping-check').disabled=false;}
   };
 }

@@ -116,6 +116,75 @@ class FlowTests(unittest.TestCase):
             self.assertIn(manifest['stamp'], z.read('OTK/report.html').decode())
         self.assertEqual(run.raw['list.csv'].decode(), self.materials['list.csv'])
 
+    def test_recheck_verifies_export_bytes_and_preserves_the_original(self):
+        from case_versions import recheck
+        state = self.begin()
+        self.flow.resume(self.case, state['flow_id'], state['suggestion']['preview_id'])
+        end = self.settled()
+        original = CaseRun(self.case)
+        offered = offer(self.service, original, self.service.overview(self.case))
+        def clone(token, approval):
+            return recheck(self.flow, 'Desks', self.case, token, approval)
+        with self.assertRaises(ValueError):
+            clone('stale', True)
+        with self.assertRaises(ValueError):
+            clone(offered['token'], False)
+        self.assertEqual(len(list((self.root/'cases').iterdir())), 1)
+        child = clone(offered['token'], True)
+        self.assertFalse(child['reused'])
+        self.assertNotEqual(child['id'], self.case)
+        self.settled()
+        after = self.flow.status(child['id'])
+        self.assertEqual(after['state'], 'finished')
+        self.assertFalse(after['repairs'])
+        self.assertIn('tables', after['runs'])
+        self.assertEqual(self.service.get(end['runs']['tables'])['decisions'], {})
+        self.assertEqual(clone(offered['token'], True), dict(id=child['id'], reused=True))
+        self.assertEqual(self.flow.status(child['id'])['flow_id'], after['flow_id'])
+        output = package(self.service, self.case, 'Desks', offered['token'], True)
+        with zipfile.ZipFile(io.BytesIO(output)) as z:
+            for n, old in self.materials.items():
+                self.assertEqual(CaseRun(child['id']).raw[n], z.read('materials/'+n))
+                self.assertEqual(CaseRun(self.case).raw[n], old.encode())
+
+    def test_text_recheck_can_clear_deadline_only_on_the_new_version(self):
+        from case_versions import recheck
+        def documents(client, model, run, update):
+            refs = [dict(file=n, line=1, quote=run.raw[n].decode().strip()) for n in ('brief.md', 'faq.md')]
+            conflict = refs[0]['quote'] != refs[1]['quote']
+            check = dict(semantic_status='model_reviewed', semantic_review={'analysis_verdict':'supported'},
+                         requirement='Срок сдачи', analysis='Сверены обе даты', evidence=refs,
+                         status='contradiction' if conflict else 'supported')
+            return dict(model=model, case_id=run.case_id, run_id=run.run_id, outcome=dict(
+                status='needs_input' if conflict else 'checked', document_checks=[check],
+                coverage={n:'read' for n in run.raw}, export_eligible=False))
+        self.service.document_reviewer = documents
+        deadline = 'Сдача MVP: 18 декабря 2026 года, 17:00, Asia/Almaty (UTC+05:00).'
+        self.materials = {'brief.md': deadline, 'faq.md': deadline.replace('17:00','19:00')}
+        self.begin()
+        def proposal(key):
+            return offer(self.service, CaseRun(key), self.service.overview(key))
+        before = proposal(self.case)
+        option = before['text_groups'][0]['options'][0]['id']
+        with self.assertRaises(ValueError):
+            recheck(self.flow, 'Desks', self.case, before['token'], False, [])
+        edited = package(self.service, self.case, 'Desks', before['token'], False, [option])
+        child = recheck(self.flow, 'Desks', self.case, before['token'], False, [option])['id']
+        self.settled()
+        self.assertEqual(self.service.overview(self.case)['counts']['problems'], 1)
+        after = package(self.service, child, 'Desks', proposal(child)['token'], False)
+        with zipfile.ZipFile(io.BytesIO(edited)) as a, zipfile.ZipFile(io.BytesIO(after)) as b:
+            old = json.loads(a.read('OTK/manifest.json'))
+            new = json.loads(b.read('OTK/manifest.json'))
+            self.assertEqual(old['stamp'], 'НУЖНА ПЕРЕПРОВЕРКА')
+            self.assertEqual(new['stamp'], 'ПРОВЕРЕНО')
+            self.assertEqual(old['version'], new['version'])
+            self.assertFalse(new['publication_ready'])
+            report = self.service.case_report(child, 'Desks')[1].decode()
+            self.assertIn(new['version'][:8].upper(), report)
+            self.assertIn('ПРОВЕРЕНО', report)
+            self.assertEqual(b.read('materials/faq.md').decode(), deadline)
+
     def test_editing_sources_invalidates_a_pending_rule(self):
         state = self.begin()
         (self.root/'cases'/self.case/'brief.md').write_text('Новый бриф')

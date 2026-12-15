@@ -6,6 +6,9 @@
   <title>ОТК.ai · Проверка кейсов</title>
   <link rel="icon" href="/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/desk.css">
+  <link rel="stylesheet" href="/advanced.css">
+  <script defer src="/mapping.js"></script>
+  <script defer src="/advanced.js"></script>
   <script defer src="/desk.js"></script>
 </head>
 <body>
@@ -37,7 +40,7 @@
         <div id="selected" hidden>
           <label for="name" class="caption">Название кейса</label>
           <input id="name" type="text" maxlength="100" placeholder="Название кейса">
-          <div id="file-list"></div>
+          <details id="upload-files"><summary id="upload-summary"></summary><div id="file-list"></div></details>
         </div>
         <div id="start-options">
           <label class="check"><input type="checkbox" id="drafts" checked>Подготовить исправления в копии</label>
@@ -75,6 +78,44 @@
       </div>
     </section>
   </div>
+</dialog>
+<dialog id="mapping-dialog" aria-labelledby="mapping-title">
+<form id="mapping-form">
+<header class="drawer-head"><div><span class="eyebrow" id="mapping-case-name"></span><h2 id="mapping-title">Сопоставление таблиц</h2></div><button class="icon-btn" id="mapping-close" type="button" aria-label="Закрыть настройку"><i data-icon="close"></i></button></header>
+<div class="mapping-body">
+<p class="muted" id="mapping-status"></p>
+<fieldset id="mapping-fields">
+<h3>1. Какие таблицы сопоставляем</h3>
+<div class="mapping-grid"><label>Таблица для проверки<select id="mapping-target" required></select></label><label>Подтверждающий источник<select id="mapping-source" required></select></label></div>
+<h3>2. Как найти одну и ту же запись</h3>
+<p class="muted">Полный ключ — поля, которые вместе определяют запись: например, участник и смена. Названия столбцов в таблицах могут различаться.</p>
+<div id="mapping-keys"></div><button class="plain" type="button" id="mapping-add-key">＋ Добавить поле ключа</button>
+<h3>3. Какое значение проверяем</h3>
+<div class="mapping-grid"><label>Заполняемое поле<select id="mapping-target-value" required></select></label><label>Значение из источника<select id="mapping-source-value" required></select></label></div>
+<label class="mapping-field">Идентификатор подтверждающей записи<select id="mapping-source-id"></select></label>
+<details class="mapping-options"><summary>Ограничения и пробелы в ключах</summary>
+<label class="mapping-field">Удалять внешние пробелы в поле ключа<select id="mapping-trim"></select></label>
+<p class="muted">Только в целевой таблице, при единственном совпадении и без объединения разных записей. Ведущие нули и регистр сохраняются.</p>
+<label class="mapping-field">Допустимые значения<textarea id="mapping-allowed" rows="3" placeholder="returned&#10;not_returned" aria-describedby="mapping-allowed-help"></textarea></label><p class="muted" id="mapping-allowed-help">Каждое значение — на отдельной строке (Enter). Пустой список разрешает любое непустое значение.</p><div id="mapping-values" class="mapping-values" aria-live="polite"></div>
+</details>
+<h3>4. Основание для сверки</h3>
+<button type="button" class="plain" id="use-authority">Указать выбранный файл как источник</button>
+<label class="mapping-field">Обоснование организатора<textarea id="mapping-authority" rows="3" minlength="10" maxlength="1500" required placeholder="Например: реестр подтверждён куратором смен и является первичным источником участия."></textarea></label>
+<p class="muted">Предпросмотр не изменит файлы. После подтверждения ОТК запустит проверку с этими правилами.</p>
+</fieldset>
+<div id="mapping-preview" aria-live="polite"></div>
+<label id="mapping-confirm-wrap" class="mapping-confirm" hidden><input type="checkbox" id="mapping-confirm">Подтверждаю выбор источника, полный ключ и правила переноса.</label>
+<p id="mapping-error" class="form-error" role="alert"></p>
+</div>
+<footer class="dialog-actions"><button id="mapping-cancel" class="button" type="button">Отмена</button><button id="mapping-check" class="button" type="submit">Предпросмотр</button><button id="mapping-save" class="primary" type="button" hidden>Сохранить и проверить</button></footer>
+</form></dialog>
+<dialog id="report" aria-label="Отчёт о проверке">
+  <div class="drawer-head"><h2>Отчёт</h2>
+    <a class="button" id="report-download" download><i data-icon="download"></i>Скачать HTML</a>
+    <button id="close-report" class="icon-btn" aria-label="Закрыть отчёт"><i data-icon="close"></i></button>
+  </div>
+  <p id="report-scope" class="small" hidden>Это отчёт по текущим файлам. Выбранные правки текста попадут в ZIP и в копию для перепроверки.</p>
+  <iframe sandbox="" id="report-preview" title="Предпросмотр отчёта"></iframe>
 </dialog>
 </body>
 </html>

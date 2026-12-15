@@ -23,7 +23,9 @@ const icon = n=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[n]
 document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon));
 let cases=[], info, overview, flow, bundle, uploads=[], busy=false, updateTimer, drawerToken=0;
 let choices=new Map();
-const id = new URLSearchParams(location.search).get('case');
+const params = new URLSearchParams(location.search);
+const id = params.get('case');
+const advanced = location.pathname==='/workspace';
 const link = (extra='') => '/workspace?case='+encodeURIComponent(id)+extra;
 const desk = key => '/?case='+encodeURIComponent(key);
 const modes={documents:'Условия и данные',tables:'Проверка таблиц',spread:'Расчёт спреда'};
@@ -52,7 +54,7 @@ const api=async(...a)=>(await request(...a)).json();
 function renderNav(){
   const query=$('search').value.toLowerCase().trim();
   const filtered=cases.filter(c=>c.name.toLowerCase().includes(query));
-  const group=(label,items)=>items.length?`<h3>${label}</h3>${items.map(c=>`<a class="nav-link" href="${desk(c.id)}" title="${esc(c.name)}" ${c.id===id?'aria-current="page"':''}>${icon('folder')}<span>${esc(c.name)}</span></a>`).join('')}`:'';
+  const group=(label,items)=>items.length?`<h3>${label}</h3>${items.map(c=>`<a class="nav-link" href="${desk(c.id)}" title="${esc(c.name)}" ${c.id===id?'aria-current="page"':''}>${icon(c.copy?'file':'folder')}<span>${esc(c.name)}</span>${c.copy?`<small class="copy-id">Копия · ${esc(c.copy.slice(0,4))}</small>`:''}</a>`).join('')}`:'';
   $('cases').innerHTML=group('Мои кейсы',filtered.filter(c=>c.id.startsWith('upload_')).sort((a,b)=>b.added-a.added))+
     group('Примеры',filtered.filter(c=>!c.id.startsWith('upload_')))||'<p class="small">Кейсов не найдено</p>';
   if(!id)$('new').setAttribute('aria-current','page');
@@ -81,6 +83,7 @@ const roles={brief:'Условия',rubric:'Критерии',dictionary:'Сло
 const detect=n=>/\.csv$/i.test(n)?'data':/rubric|критери/i.test(n)?'rubric':/dictionary|словар|описание данных/i.test(n)?'dictionary':/brief|услов|положение|задание/i.test(n)?'brief':'attachment';
 function renderFiles(){
   $('selected').hidden=!uploads.length;
+  $('upload-summary').textContent=fileCount(uploads.length)+' · Проверить состав и роли';
   $('drop').classList.toggle('compact',!!uploads.length);
   $('drop').innerHTML=uploads.length?icon('plus')+'Добавить материалы':emptyDrop;
   $('start').disabled=!uploads.length||busy;
@@ -121,6 +124,7 @@ const add=flag(async list=>{
       $('name').value=(heading||list[0].name.replace(/\.\w+$/,'').replace(/[_ -](?:materials|материалы)$/i,'')).trim().slice(0,100);
     }
     uploads=combined;
+    $('upload-files').open=combined.length<=3;
   }finally{busy=false;renderFiles();}
 });
 $('drop').onclick=()=>$('files').click();
@@ -153,7 +157,7 @@ const spinner='<i class="spinner"></i>';
 const canMap=()=>overview.capabilities.can_configure&&!overview.capabilities.tables;
 const internalFile=name=>['_otk_reconciliation.md','_otk_import_scope.md'].includes(name);
 const numberOfFiles=()=>info.materials.filter(f=>!internalFile(f.file)).length;
-const mapLink=()=>`<a class="button" href="${link('&mapping')}">Настроить в расширенном режиме</a>`;
+const mapLink=()=>`<button class="plain" data-map>${icon('sliders')}${flow.state==='waiting'?'Изменить правило':'Настроить сверку'}</button>`;
 function waitView(){
   const p=flow.suggestion,c=p.configuration;
   return `<div class="card"><h2>Использовать этот источник?</h2>
@@ -161,10 +165,11 @@ function waitView(){
     <div class="mapping"><span>Из источника</span><span></span><span>В копию</span>
     <strong>${esc(c.source_value)}</strong>${icon('arrow')}<strong>${esc(c.target_value)}</strong></div>
     <p class="small">Ключ: ${c.key_pairs.map(k=>esc(k.target)).join(' + ')} · Значения: ${c.allowed_values.map(esc).join(', ')}</p>
+    <p>${plural(p.repairable_now,'правка доступна','правки доступны','правок доступно')} сразу · ${p.needs_decision} на уточнении</p>
     ${c.trim_column?`<p class="small">Убирать внешние пробелы в ${esc(c.trim_column)} только без конфликтов.</p>`:''}
     <details><summary>Поля и основания</summary>${c.key_pairs.map(k=>`<p>${esc(k.source)} → ${esc(k.target)}</p>`).join('')}${refs(p.evidence)}</details>
     <div class="actions"><button class="primary" id="confirm">Подтвердить и продолжить</button><button class="plain" id="skip">Без сверки</button></div></div>
-    <div class="actions">${mapLink()}${workspaceLink()}</div>`;
+    <div class="actions">${mapLink()}${eventsLink}</div>`;
 }
 function progressView(){
   const plan=flow.plan?.length?flow.plan:['planning'];
@@ -174,12 +179,18 @@ function progressView(){
     <div class="links">${eventsLink}</div>`;
 }
 function paint(){
-  const repairsAllowed=$('repairs')?.checked??true;
+  const repairsAllowed=$('repairs')?.checked??!info.revision;
   $('load').hidden=true;$('result').hidden=false;
   const o=overview, m=o.metrics;
-  const heading=`<h1>${esc(info.name)}</h1><p class="lead">${fileCount(numberOfFiles())}${o.history.length?' · Последний запуск '+fmtDate(o.history[0].created_at):''}</p>`;
+  const heading=versionLinks()+`<h1>${esc(info.revision?.base||info.name)}</h1><p class="lead">${fileCount(numberOfFiles())}${o.history.length?' · Последний запуск '+fmtDate(o.history[0].created_at):''}</p>`;
   if(flow.state==='running'||flow.state==='waiting'){
     $('result').innerHTML=heading+(flow.state==='running'?progressView():waitView());
+    return;
+  }
+  if(advanced){paintAdvanced(heading,repairsAllowed);return;}
+  if(o.status==='running'){
+    const running=o.reviews.find(r=>r.state==='running');
+    $('result').innerHTML=heading+`<div class="card progress" role="status"><h2>${spinner} ${esc(modes[running.mode])}</h2><p>Результаты появятся здесь.</p></div><div class="links">${eventsLink}</div>`;
     return;
   }
   const partial=!o.counts_complete||canMap()||flow.state==='failed';
@@ -200,11 +211,12 @@ function paint(){
   const startButton=`<button id="run" class="${unstarted||!exportable?'primary':'button'}" ${o.status==='running'?'disabled':''}>${icon(unstarted?'arrow':'retry')}${unstarted?'Проверить кейс':retry?'Доделать проверку':'Проверить снова'}</button>`;
   const changes=bundle.changes.length;
   const texts=bundle.text_groups||[];
+  const editCount=changes+choices.size;
   const deadline=texts.find(group=>group.options.length===2&&first?.mode==='documents'&&group.index===first.index);
   const picked=deadline&&choices.get(deadline.index);
   const statusHead=`<div class="summary-top">${tag(unstarted?'folder':partial?'clock':count?'attention':'check',diagnosis)}
     ${count?`<span class="small">${partial?'Найдено: ':''}${plural(count,'замечание','замечания','замечаний')}</span>`:''}</div>`;
-  $('result').innerHTML=heading+`<div class="card">${statusHead}
+  $('result').innerHTML=heading+versionSummary(count,!partial&&done)+`<div class="card">${statusHead}
     <h2 class="focus">${esc(message)}</h2>
     ${first?.action&&!failed?`<p class="advice">${esc(first.action)}</p>`:''}
     ${first&&!failed?'<button class="text-btn" id="first">Посмотреть основания '+icon('arrow')+'</button>':''}
@@ -213,11 +225,13 @@ function paint(){
       ${picked?'<button class="plain" data-time="" data-index="'+deadline.index+'">Отменить</button>':'<small>Выберите время для копии</small>'}</div>`:''}
     ${changes?row('edit',pending?'Исправления в копии':'Принятые исправления','id="diff"',changes):''}
     ${texts.length?row('file',choices.size?'Текстовые правки · выбрано '+choices.size:'Предложения по тексту','id="texts"',texts.length):''}
-    ${choices.size?'<p class="small">Текст изменится только в ZIP. Новую версию нужно проверить повторно.</p>':''}
-    <div class="actions">${exportable?`<button id="zip" class="primary">${icon('download')}${pending||choices.size?'Принять правки и скачать ZIP':partial||count?'Скачать рабочий ZIP':'Скачать кейс'}</button>`:''}
-    ${startButton}</div>
-    ${exportable&&pending&&(partial||count)?'<p class="small">В комплекте останутся открытые замечания. Штамп отразит статус проверки.</p>':''}
+    <div class="actions">
+      ${exportable&&editCount?`<button class="${choices.size?'primary':'button'}" id="recheck">${icon('retry')}Проверить копию</button>`:''}
+      ${exportable?`<button id="zip" class="${choices.size?'button':'primary'}">${icon('download')}${pending||choices.size?'Принять и скачать ZIP':partial||count?'Скачать рабочий ZIP':'Скачать кейс'}</button>`:''}
+      ${!exportable||!editCount||retry?startButton:''}</div>
+    ${exportable&&editCount?`<p class="small">В копии: ${plural(editCount,'правка','правки','правок')}. ${choices.size?'Чтобы обновить выводы после правок текста, проверьте копию.':'Оригиналы сохранятся.'}</p>`:''}
     ${!unstarted?'<details class="run-settings"><summary>Настройки запуска</summary>':''}
+    ${exportable&&editCount&&!retry?startButton.replace('Проверить снова','Проверить текущую версию'):''}
     <label class="check"><input type="checkbox" id="repairs" checked>Подготовить исправления в копии</label>
     ${!unstarted?'</details>':''}</div>
     ${done&&canMap()?`<div class="notice">Сверка таблиц не настроена. ${mapLink()}</div>`:''}
@@ -225,7 +239,7 @@ function paint(){
       ${Object.entries(groups).filter(([k])=>m[k].value!==0).map(([k,[label,n]])=>row(n,label,'data-group="'+k+'"',m[k].value??'—')).join('')||
       '<p class="small">Открытых замечаний нет.</p>'}
       ${partial?'<p class="small">Показаны только найденные замечания. Прочерк означает, что итог ещё неизвестен.</p>':''}</section>`:''}
-    <div class="links">${o.history.length?eventsLink:''}${done?`<a class="plain" href="/api/report/download?case=${encodeURIComponent(id)}">${icon('download')}Отчёт</a>`:''}${workspaceLink()}</div>`;
+    <div class="links">${o.history.length?eventsLink:''}${done?`<button class="plain" id="view-report">${icon('file')}Отчёт</button>`:''}${workspaceLink()}</div>`;
   $('repairs').checked=repairsAllowed;
   if($('first'))$('first').onclick=()=>showIssues(first.group,first);
 }
@@ -234,7 +248,7 @@ async function refresh(){
   const was=bundle?.token;
   ({overview,flow,package:bundle}=await api('/api/desk?case='+encodeURIComponent(id)));
   if(was!==bundle.token){
-    const saved=JSON.parse(sessionStorage.getItem('otk-edits-'+bundle.token)||'[]');
+    const saved=JSON.parse(sessionStorage.getItem('otk-edits-'+id)||'[]');
     choices=new Map(saved.filter(([i,k])=>(bundle.text_groups||[]).some(g=>g.index===i&&g.options.some(o=>o.id===k))));
   }
   paint();
@@ -280,7 +294,7 @@ function showChanges(){
   drawer('Исправления в копии',bundle.changes.map(c=>`<article><strong>${esc(c.column)} · строка ${esc(c.line??c.row+2)}</strong>
     <p class="small">${esc(c.file)}</p><p><code>${esc(JSON.stringify(c.before))}</code> → <code>${esc(JSON.stringify(c.after))}</code></p>
     ${c.source?`<p>Источник: ${sourceButton(c.source)}</p>`:''}
-    <details><summary>Основание</summary>${refs(c.evidence)}</details></article>`).join('')+`<a class="inline" href="${link()}">Черновики в расширенном режиме ${icon('arrow')}</a>`);
+    <details><summary>Основание</summary>${refs(c.evidence)}</details></article>`).join('')+`<a class="inline" href="${link('&mode=tables')}">Черновики в расширенном режиме ${icon('arrow')}</a>`);
 }
 function showHistory(){
   const h=overview.history.slice();
@@ -365,28 +379,42 @@ $('result').addEventListener('click',flag(async e=>{
   if(b.hasAttribute('data-time')){
     if(b.dataset.time)choices.set(+b.dataset.index,b.dataset.time);
     else choices.delete(+b.dataset.index);
-    sessionStorage.setItem('otk-edits-'+bundle.token,JSON.stringify([...choices]));
+    sessionStorage.setItem('otk-edits-'+id,JSON.stringify([...choices]));
     paint();
     return;
   }
+  if(b.matches('[data-review],[data-log],[data-copy],[data-decision]'))return advancedAction(b);
+  if(b.hasAttribute('data-map'))return openMapping();
   if(b.dataset.group)return showIssues(b.dataset.group);
+  if(b.id==='view-report'){
+    $('report-scope').hidden=!choices.size;
+    $('report-preview').src='/api/report/view?case='+encodeURIComponent(id);
+    $('report-download').href='/api/report/download?case='+encodeURIComponent(id);
+    $('report').showModal();return;
+  }
   if(b.id==='trace')return showHistory();
   if(b.id==='texts')return showTexts();
   if(b.id==='diff')return showChanges();
-  if(!['run','confirm','skip','zip'].includes(b.id))return;
+  if(!['run','confirm','skip','zip','recheck'].includes(b.id))return;
   busy=true;b.disabled=true;$('error').hidden=true;
+  const label=b.innerHTML;
+  const selection={case_id:id,token:bundle.token,approve_drafts:!!bundle.drafts.length,text_ids:[...choices.values()]};
+  b.innerHTML=spinner+(b.id==='zip'?' Собираем ZIP':b.id==='recheck'?' Готовим копию':' Запускаем…');
   try{
-    if(b.id==='zip'){
-      const response=await request('/api/package',{case_id:id,token:bundle.token,approve_drafts:!!bundle.drafts.length,text_ids:[...choices.values()]});
+    if(b.id==='recheck'){
+      const copy=await api('/api/recheck',selection);
+      location.assign(desk(copy.id));return;
+    }else if(b.id==='zip'){
+      const response=await request('/api/package',selection);
       const a=document.createElement('a');a.href=URL.createObjectURL(await response.blob());
-      a.download='ОТК — '+info.name+'.zip';a.click();sessionStorage.setItem('otk-edits-'+bundle.token,JSON.stringify([...choices]));setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      a.download='ОТК — '+info.name+'.zip';a.click();sessionStorage.setItem('otk-edits-'+id,JSON.stringify([...choices]));setTimeout(()=>URL.revokeObjectURL(a.href),30000);
     }else if(b.id==='run'){
       await api('/api/flow/start',{case_id:id,allow_repairs:$('repairs').checked,focused_retry:overview.reviews.some(r=>r.state==='failed'||r.status==='partial'||r.status==='failed')});
     }else{
       await api('/api/flow/resume',{case_id:id,flow_id:flow.flow_id,decision:b.id==='skip'?'skip':flow.suggestion.preview_id});
     }
     await refresh();
-  }finally{busy=false;b.disabled=false;}
+  }finally{busy=false;b.disabled=false;b.innerHTML=label;}
 }));
 const init=flag(async()=>{
   cases=(await api('/api/cases')).cases;
@@ -400,9 +428,20 @@ const init=flag(async()=>{
   $('open-files').onclick=()=>showMaterials();
   $('past').onclick=()=>{if(overview)showHistory();};
   await refresh();
+  if(advanced){
+    if(params.has('file'))showMaterials(params.get('file'),Number(params.get('line')),params.get('sha256'));
+    else if(params.has('mapping'))await openMapping();
+  }
   const prior=sessionStorage.getItem('desk-error-'+id);
   if(prior){sessionStorage.removeItem('desk-error-'+id);fail(Error(prior));}
 });
+$('close-report').onclick=()=>$('report').close();
+setupMappingUI({busy:()=>busy,info:()=>info,suggestion:()=>flow.state==='waiting'?flow.suggestion?.configuration:null,
+  error:fail,saved:async()=>{
+    const repairs=flow.state==='waiting'?flow.repairs:$('repairs')?.checked??false;
+    try{await api('/api/flow/start',{case_id:id,allow_repairs:repairs});}
+    finally{await refresh();}
+  }});
 init();
 
 function showTexts(){
@@ -424,7 +463,7 @@ $('drawer-content').addEventListener('change',e=>{
   if(!el.matches('input[data-edit]'))return;
   if(el.value)choices.set(+el.dataset.edit,el.value);
   else choices.delete(+el.dataset.edit);
-  sessionStorage.setItem('otk-edits-'+bundle.token,JSON.stringify([...choices]));
+  sessionStorage.setItem('otk-edits-'+id,JSON.stringify([...choices]));
   paint();
 });
 
