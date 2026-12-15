@@ -79,7 +79,10 @@ def prepare_materials(service, case_id, token, approve_drafts, text_ids=None):
 
 def package(service, case_id, name, token, approve_drafts, text_ids=None):
     with service.lock:
-        service.check_owner(None)
+        # A different case can keep running while we export this immutable
+        # snapshot. Same-case exports must still wait for all stages.
+        if service.flow_case in (None, case_id):
+            service.check_owner(None)
         run, overview, proposed, materials, selected = prepare_materials(
             service, case_id, token, approve_drafts, text_ids)
         for draft in proposed['drafts']:

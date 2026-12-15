@@ -171,7 +171,7 @@ def audit_checks(client, checks, passages, model=None, coverage=None):
 
 def correct_checks(client, checks, decisions, passages, run):
     visible = context_for(checks, passages)
-    documents = [n for n in run.raw if n.endswith(('.md', '.txt'))]
+    documents = sorted({p['file'] for p in passages.values() if p['file'].lower().endswith(('.md', '.txt'))})
     item_schema = output_format(visible, documents)['json_schema']['schema']['properties']['checks']['items']
     identities = [f'C{i:03d}' for i in range(len(checks))]
     revision_schema = {'type':'object', 'properties':{key:item_schema for key in identities},

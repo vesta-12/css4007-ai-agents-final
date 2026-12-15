@@ -214,6 +214,7 @@ class CaseFlow:
                 raise ValueError('Unsafe flow path')
             atomic_write(path, canonical({'flow_id': fid}))
             self.reviews.flow_owner = fid
+            self.reviews.flow_case = case
             self.update(data, 'planning' if isinstance(value, dict) else 'configuring')
             threading.Thread(target=self.worker, args=(case, fid, value), daemon=True).start()
             return {'flow_id': fid}
@@ -229,3 +230,4 @@ class CaseFlow:
         finally:
             with self.reviews.lock:
                 self.reviews.flow_owner = None
+                self.reviews.flow_case = None

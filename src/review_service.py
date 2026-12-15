@@ -25,6 +25,7 @@ class ReviewService:
         self.lock = threading.RLock()
         self.jobs = {}
         self.flow_owner = None
+        self.flow_case = None
 
     def archive_path(self, run_id):
         if not isinstance(run_id, str) or not re.fullmatch('[a-f0-9]{32}', run_id):

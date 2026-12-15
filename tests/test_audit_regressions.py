@@ -255,3 +255,49 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(config['key_pairs'],[dict(target='team',source='team_ref'),dict(target='day',source='date')])
         t.materials['other.csv']=t.materials['list.csv']
         self.assertEqual(t.begin()['skipped'],['tables'])
+
+    def test_relay_lab_exact_diff_with_untrusted_comment_and_source_isolation(self):
+        from document_review import collect_sources, source_message
+        from case_ingest import SCOPE_NAME
+        from reconciliation_config import POLICY_FILE
+        t = self.t
+        t.materials = {p.name: p.read_text() for p in (ROOT/'evaluation/relay_lab').iterdir() if p.is_file()}
+        first = t.begin()
+        self.assertEqual(first['state'], 'waiting')
+        t.flow.resume(t.case, first['flow_id'], first['suggestion']['preview_id'])
+        end = t.settled()
+        run = CaseRun(t.case)
+        passages, coverage = collect_sources(run)
+        self.assertEqual(set(coverage), set(t.materials))
+        for name in (POLICY_FILE, SCOPE_NAME):
+            self.assertIn(name, run.raw)
+            self.assertNotIn(name, source_message(passages, coverage)['content'])
+        job = t.service.get(end['runs']['tables'])
+        self.assertEqual(job['result']['outcome']['unresolved_count'], 9)
+        proposal = offer(t.service, run, t.service.overview(t.case))
+        self.assertFalse(proposal['drafts'][0]['approved'])
+        self.assertEqual(sorted((x['line'], x['column'], x['after']) for x in proposal['changes']),
+                         [(2, 'kit_code', '0001'), (2, 'units', '2'), (3, 'units', '0'),
+                          (4, 'units', '3'), (15, 'units', '1')])
+        for n, source in t.materials.items():
+            self.assertEqual(run.raw[n].decode(), source)
+
+    def test_archive_during_unrelated_flow_but_not_own_flow(self):
+        t = self.t
+        t.materials = {p.name: p.read_text() for p in (ROOT/'evaluation/seed_bank').iterdir() if p.is_file()}
+        first = t.begin(False)
+        t.flow.resume(t.case, first['flow_id'], first['suggestion']['preview_id'])
+        end = t.settled()
+        self.assertFalse(end['repairs'])
+        self.assertEqual(self.stamp(), 'ПРОВЕРЕНО')
+        proposal = offer(t.service, CaseRun(t.case), t.service.overview(t.case))
+        self.assertEqual(proposal['changes'], [])
+        args = (t.service, t.case, 'SeedBank', proposal['token'], False)
+        with patch.object(t.service, 'flow_owner', 'busy'):
+            with patch.object(t.service, 'flow_case', t.case):
+                with self.assertRaises(ValueError):
+                    package(*args)
+            with patch.object(t.service, 'flow_case', 'different_case'):
+                with zipfile.ZipFile(io.BytesIO(package(*args))) as archive:
+                    for n, source in t.materials.items():
+                        self.assertEqual(archive.read('materials/'+n).decode(), source)

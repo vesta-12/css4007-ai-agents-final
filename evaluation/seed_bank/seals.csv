@@ -1,0 +1,4 @@
+record_id,lot,shelf,sealed
+S1,0001,S,1
+S2,0002,N,1
+S3,0001,N,0

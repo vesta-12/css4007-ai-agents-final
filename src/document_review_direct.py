@@ -32,6 +32,9 @@ INSTRUCTIONS = (
     "Open-ended challenges need not provide fixed topics or datasets. Different purposes do not imply conflicting quantities. "
     "Do not claim external forms, chats or sites were inspected. Do not offer legal or medical conclusions. "
     "Return distinct evidence-backed issues, with at most two meaningful supported controls; fewer than the maximum is fine. "
+    "When no defects are found, provide at least one supported control with exact references. "
+    "Use field definitions and their adjacent domain declarations together. A value outside an explicit domain is a data defect, "
+    "not evidence that the domain is ambiguous. Distinguish column references from literal cell contents. "
     "Do not silently merge unrelated problems. For a contradiction cite the exact passages on BOTH sides, checking their actual text. "
     "Evidence is an array of exact supplied file:line IDs, never ranges. Do not invent facts or missing records. "
     "For each issue give a concrete action and, when an organizer must decide, a concise question. "
@@ -72,11 +75,11 @@ def review_documents_direct(client, model, run, on_event=None, *, grounded=False
     passages, coverage = collect_sources(run)
     if not passages:
         raise ValueError("No readable evidence")
-    documents = [n for n in run.raw if Path(n).suffix.lower() in (".md", ".txt")]
+    documents = [n for n in coverage if Path(n).suffix.lower() in (".md", ".txt")]
     schema = output_format(passages, documents)
     schema["json_schema"]["name"] = "single_pass_case_audit"
     schema["json_schema"]["schema"]["properties"]["checks"]["maxItems"] = 24
-    messages = [{"role": "system", "content": INSTRUCTIONS}, source_message(passages, run.raw, coverage)]
+    messages = [{"role": "system", "content": INSTRUCTIONS}, source_message(passages, coverage)]
     if coverage_checklist:
         obj = schema['json_schema']['schema']
         reference = obj['properties']['checks']['items']['properties']['evidence']['items']
@@ -119,7 +122,7 @@ def review_documents_direct(client, model, run, on_event=None, *, grounded=False
                 parsed = json.loads(raw)
                 aspect_coverage = validate_coverage(parsed.pop('coverage_review', None), passages)
                 raw = json.dumps(parsed, ensure_ascii=False)
-            checks = validate_report(raw, passages, run.raw, documents, allow_empty=True)
+            checks = validate_report(raw, passages, coverage, documents, allow_empty=True)
             runtime = constraint_findings(raw, run, passages)
             run.check_sources()
             break
@@ -136,7 +139,7 @@ def review_documents_direct(client, model, run, on_event=None, *, grounded=False
                "scope": "single_pass_document_experiment", "document_checks": checks, "coverage": coverage,
                "issue_count": issues, "supported_count": len(checks) - issues, "publication_ready": False,
                "export_eligible": False, "drafts": [],
-               "review_stages": [{"id": "single_pass", "state": "completed", "title": "Целостная проверка", "visible_files": sorted(run.raw)}],
+               "review_stages": [{"id": "single_pass", "state": "completed", "title": "Целостная проверка", "visible_files": sorted(coverage)}],
                "limitations": ["Экспериментальный один проход: ссылки проверены кодом, выводы требуют оценки организатора.",
                                "Вопросы и риски не означают доказанную ошибку; предложения не применены."]}
     outcome['aspect_coverage'] = aspect_coverage
