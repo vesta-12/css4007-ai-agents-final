@@ -20,6 +20,8 @@ def build_overview(case_id, records, capabilities):
         state = 'stale' if not record.get('sources_current', False) else record['state']
         reviews.append({'mode': mode, 'run_id': record['run_id'], 'state': state, 'status': outcome.get('status'),
                         'created_at': record.get('created_at'), 'archived': record.get('archived', False), 'model': result.get('model')})
+        if state != 'stale' and record.get('error') == 'balance_exhausted':
+            reviews[-1]['balance_exhausted'] = True
         if state != 'finished' or outcome.get('status') == 'failed': continue
         # A partial document review still has actionable candidates. Withhold
         # unverified assertions, not the existence of the pending review work.
@@ -75,10 +77,12 @@ def build_overview(case_id, records, capabilities):
         ready = not blocked and all(r['state'] == 'finished' and r.get('status') not in ('partial', 'failed', None) for r in relevant)
         metric_state = 'not_applicable' if not relevant else 'complete' if ready else 'incomplete'
         metrics[key] = {'value': value if relevant and (ready or value > 0) else None, 'state': metric_state}
-    return {'case_id': case_id, 'status': status, 'counts': counts, 'reviews': reviews, 'findings': findings,
+    exhausted = any(r.get('balance_exhausted') for r in reviews)
+    return {'case_id': case_id, 'status': status, 'counts': counts, 'balance_exhausted': exhausted, 'reviews': reviews, 'findings': findings,
             'metrics': metrics, 'counts_complete': complete, 'pending_review_count': pending_review_count,
             'history': history, 'publication_ready': False, 'capabilities': capabilities,
-            'notes': ['Счётчики относятся к последним актуальным запускам. Неподтверждённые выводы учтены как вопросы для проверки, а не установленные проблемы.',
+            'notes': (['Проверка остановлена: исчерпан баланс или лимит расходов API.'] if exhausted else []) +
+                     ['Счётчики относятся к последним актуальным запускам. Неподтверждённые выводы учтены как вопросы для проверки, а не установленные проблемы.',
                       'Прочерк означает, что результат ещё не установлен или показатель неприменим. При неполной проверке числа отражают только уже найденные замечания.',
                       'Повторы одной проблемы учтены один раз. У каждого замечания сохранены исходные строки и проверки.',
                       'Изменения ячеек относятся к черновикам: исходные файлы не перезаписывались.']}

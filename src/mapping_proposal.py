@@ -29,6 +29,14 @@ def propose(run):
     def lines(pattern):
         return [r for r in passages if re.search(pattern, r['quote'], re.I)]
 
+    # Bind a rule to its own sentence, but cite the original numbered line.
+    # Splitting on a bare dot would also truncate CSV names and decimals.
+    clauses = [(ref, sentence) for ref in passages
+               for sentence in re.split(r'(?<=[.!?;])\s+', ref['quote'])]
+
+    def matching(pattern):
+        return [(ref, sentence) for ref, sentence in clauses if re.search(pattern, sentence, re.I)]
+
     def single(items):
         if not items:
             raise MissingRule('No matching declaration')
@@ -40,21 +48,21 @@ def propose(run):
         return [c for c in re.findall(r'\w+', line) if c in schemas[table]]
 
     def listed(pattern, table):
-        found = [(ref, columns(ref['quote'].split('.')[0], table)) for ref in lines(pattern)]
+        found = [(ref, columns(sentence, table)) for ref, sentence in matching(pattern)]
         return [(r, cols) for r, cols in found if cols]
 
     if veto(passages):
         return None
 
     def explicit_rule():
-        authority = [(r, n) for r in lines(r'(?:подтверждающ\w*|первичн\w*) источник|authoritative source')
-                     for n in schemas if n in r['quote'] and not re.search(r'\bне\b.{0,25}источник', r['quote'], re.I)]
+        authority = [(r, n) for r, sentence in matching(r'(?:подтверждающ\w*|первичн\w*) источник|authoritative source')
+                     for n in schemas if n in sentence and not re.search(r'\bне\b.{0,25}источник', sentence, re.I)]
         source = single([n for _, n in authority])
         candidates = [n for n in schemas if n != source]
         if len(candidates) > 1:
-            declarations = lines(r'(?:полный ключ|full key)[^.]*:')
-            keys_mentioned = {c for ref in declarations for n in candidates
-                              for c in columns(ref['quote'].split('.')[0], n)}
+            declarations = matching(r'(?:полный ключ|full key)[^.]*:')
+            keys_mentioned = {c for _, sentence in declarations for n in candidates
+                              for c in columns(sentence, n)}
             if not keys_mentioned:
                 raise MissingRule('No explicit target key')
             candidates = [n for n in candidates if keys_mentioned.issubset(schemas[n])]
@@ -72,8 +80,7 @@ def propose(run):
                 refs.append(matches[0][0])
             pairs.append({'target': key, 'source': mapped})
         transfers = []
-        for ref in lines(r'(?:заполн\w*|перенос\w*).{0,30}пуст\w*|fill.{0,20}empty'):
-            sentence = ref['quote'].split('. ')[0]
+        for ref, sentence in matching(r'(?:заполн\w*|перенос\w*).{0,30}пуст\w*|fill.{0,20}empty'):
             left = [c for c in columns(sentence, target) if c not in keys]
             right = [c for c in columns(sentence, source) if c not in [p['source'] for p in pairs]]
             if len(set(left)) == len(set(right)) == 1 and not re.search(r'нельзя|запрещ|не разреш|forbidden', sentence, re.I):
@@ -94,8 +101,8 @@ def propose(run):
                 return None
             refs.extend(transfers)
         keys = [p['target'] for p in pairs]
-        trims = [(r, k) for r in lines(r'(?:разреш|можно|allowed).{0,70}(?:внешние пробелы|trim)')
-                 for k in columns(r['quote'].split('. ')[0], target) if k in keys and target in r['quote']]
+        trims = [(r, k) for r, sentence in matching(r'(?:разреш|можно|allowed).{0,70}(?:внешние пробелы|trim)')
+                 for k in columns(sentence, target) if k in keys and target in sentence]
         for ref in lines(r'(?:пробелы.*незначим|whitespace.*insignificant)'):
             for phrase in reversed(re.split(r'\.\s+',ref['quote'].split('пробелы')[0])):
                 candidates = set(keys) & set(columns(phrase,target))
@@ -106,15 +113,15 @@ def propose(run):
         trim = single([k for _, k in trims]) if trims else None
         if trims:
             refs.append(trims[0][0])
-        identifiers = [(r, c) for r in lines(r'уникальн\w*|unique') for c in columns(r['quote'].split('.')[0], source)
+        identifiers = [(r, c) for r, sentence in matching(r'уникальн\w*|unique') for c in columns(sentence, source)
                        if c.lower().endswith('_id') and c not in [p['source'] for p in pairs]]
         source_id = single([c for _, c in identifiers]) if identifiers else None
         if identifiers:
             refs.append(identifiers[0][0])
         sets = []
-        for ref in lines(r'допустим|allowed values'):
+        for ref, sentence in matching(r'допустим|allowed values'):
             m = re.search(r'(?:допустим\w* (?:ровно )?(?:строковые )?(?:значения|статус(?:ы)?)|allowed values)\s*:?\s*'
-                          r'([a-z0-9_-]+(?:(?:,\s*| (?:либо|или|и|or) )[a-z0-9_-]+)+)(?=[.;]|$)', ref['quote'], re.I)
+                          r'([a-z0-9_-]+(?:(?:,\s*| (?:либо|или|и|or) )[a-z0-9_-]+)+)(?=[.;]|$)', sentence, re.I)
             if m:
                 sets.append((ref, re.split(r',\s*| (?:либо|или|и|or) ', m.group(1))))
         if not sets:
@@ -133,7 +140,7 @@ def propose(run):
                     source_id=source_id, target_value=target_value, source_value=source_value,
                     allowed_values=allowed, trim_column=trim, source_hashes={n:info['source_hashes'][n] for n in (source,target)},
                     base_revision=info['base_revision'],
-                    authority_note=f"{refs[0]['file']}:{refs[0]['line']} — {refs[0]['quote'].split('. ')[0]}")
+                    authority_note=f"{refs[0]['file']}:{refs[0]['line']} — {next((s for r,s in clauses if r == refs[0] and source in s), refs[0]['quote'])}")
         result = preview(bondscope.ROOT, data)
         if result['warnings']:
             return None

@@ -29,7 +29,8 @@ const advanced = location.pathname==='/workspace';
 const link = (extra='') => '/workspace?case='+encodeURIComponent(id)+extra;
 const desk = key => '/?case='+encodeURIComponent(key);
 const modes={documents:'Условия и данные',tables:'Проверка таблиц',spread:'Расчёт спреда'};
-const stages={...modes, planning:'Изучаем состав кейса', inventory:'Состав материалов', configuring:'Сохраняем правило сверки',
+const stages={...modes, balance_exhausted:'Исчерпан баланс или лимит расходов API',skipped:'Этап пропущен',
+  planning:'Изучаем состав кейса', inventory:'Состав материалов', configuring:'Сохраняем правило сверки',
   confirm_mapping:'Правило подтверждено',skip_mapping:'Сверка пропущена',finish:'Сводка подготовлена', queued:'Начинаем проверку',
   reading:'Читаем материалы',requirements:'Сравниваем условия с данными', verifying:'Проверяем выводы по источникам',
   correcting_analysis:'Уточняем спорные выводы',reasoning:'Выбираем следующее действие',checking:'Сверяем записи',
@@ -205,7 +206,8 @@ function paint(){
     partial?'Проверка неполная':count?'Есть замечания':'Проверка завершена';
   const first=o.findings.find(f=>f.mode==='documents'&&!f.verification_pending)||o.findings[0];
   const blockedFile=o.capabilities?.csv_profiles?.find(p=>p.state==='invalid'||(p.state==='empty'&&!p.paired));
-  const message=failed?(done?'Часть проверок не завершилась. Ниже — доступные результаты.':'Проверка не завершилась. Материалы сохранены, их не нужно загружать заново.'):
+  const message=o.balance_exhausted?'На счёте API закончились средства или исчерпан лимит расходов.':
+    failed?(done?'Часть проверок не завершилась. Ниже — доступные результаты.':'Проверка не завершилась. Материалы сохранены, их не нужно загружать заново.'):
     unstarted?'ОТК проверит условия и данные. Оригиналы останутся без изменений.':
     blockedFile?(blockedFile.state==='empty'?'В файле '+blockedFile.file+' есть только заголовки. Добавьте строки данных.':'Не удалось прочитать '+blockedFile.file+'. Проверьте формат CSV.'):
     first?first.title:partial?'Не все этапы завершены. Откройте ход проверки, чтобы увидеть подробности.':'В пределах выполненных проверок замечаний нет.';
@@ -221,8 +223,9 @@ function paint(){
     ${count?`<span class="small">${partial?'Найдено: ':''}${plural(count,'замечание','замечания','замечаний')}</span>`:''}</div>`;
   $('result').innerHTML=heading+versionSummary(count,!partial&&done)+`<div class="card">${statusHead}
     <h2 class="focus">${esc(message)}</h2>
-    ${first?.action&&!failed&&!blockedFile?`<p class="advice">${esc(first.action)}</p>`:''}
-    ${first&&!failed&&!blockedFile?'<button class="text-btn" id="first">Посмотреть основания '+icon('arrow')+'</button>':''}
+    ${o.balance_exhausted?'<p class="advice" role="status">Материалы и результаты завершённых этапов сохранены. Пополните баланс или увеличьте лимит, затем нажмите «Доделать проверку».</p>':''}
+    ${first?.action&&!failed&&!blockedFile&&!o.balance_exhausted?`<p class="advice">${esc(first.action)}</p>`:''}
+    ${first&&!failed&&!blockedFile&&!o.balance_exhausted?'<button class="text-btn" id="first">Посмотреть основания '+icon('arrow')+'</button>':''}
     ${deadline?`<div class="time-options" role="group" aria-label="Согласовать время сдачи">
       ${deadline.options.map(o=>`<button class="button" data-time="${o.id}" data-index="${deadline.index}" aria-pressed="${picked===o.id}">${esc(o.label)}</button>`).join('')}
       ${picked?'<button class="plain" data-time="" data-index="'+deadline.index+'">Отменить</button>':'<small>Выберите время для копии</small>'}</div>`:''}
@@ -327,7 +330,8 @@ function showHistory(preserve=false){
   const previous=h.filter(r=>!current.has(r.run_id));
   const runRow=r=>{
     const review=overview.reviews.find(item=>item.run_id===r.run_id);
-    const state=r.sources_current===false?'Предыдущая версия':stages[review?.status]||stages[r.state]||r.state;
+    const state=r.sources_current===false?'Предыдущая версия':
+      review?.balance_exhausted?stages.balance_exhausted:stages[review?.status]||stages[r.state]||r.state;
     return row('clock',modes[r.mode]+' · '+state,'data-run="'+esc(r.run_id)+'"',fmtDate(r.created_at));
   };
   const steps=flow.steps||[];
@@ -337,6 +341,8 @@ function showHistory(preserve=false){
       ${steps.map(s=>{
         const label=stages[s.stage]||s.stage;
         const detail=s.stage==='inventory'?s.plan.map(k=>modes[k]).join(', '):
+          s.stop_reason==='balance_exhausted'&&s.stage!=='finish'?
+            (s.status==='skipped'?'Пропущено · ':'')+stages.balance_exhausted:
           s.skipped?.length?'Пропущено: '+s.skipped.map(k=>modes[k]).join(', '):stages[s.status];
         return rawDetails(detail?label+' · '+detail:label,s);
       }).join('')}`:''}
@@ -394,7 +400,7 @@ async function showRun(rid,preserve=false){
       ${out.grounding_audits?.length?rawDetails('Проверка цитат и выводов',out.grounding_audits):''}
       ${events.length?rawDetails('Все события · '+events.length,events):''}
       ${r.state==='running'?`<button class="plain" data-run="${esc(rid)}">${icon('retry')}Обновить журнал</button>`:
-        `<p class="small">${esc(stopLabels[result.stop_reason]||result.stop_reason||r.error||stages[r.state])}</p>`}
+        `<p class="small">${esc(r.error==='balance_exhausted'?stages.balance_exhausted:stopLabels[result.stop_reason]||result.stop_reason||r.error||stages[r.state])}</p>`}
       ${r.state==='finished'?`<a class="inline" href="${link('&run='+rid+'&mode='+r.mode)}">Полный результат в расширенном режиме ${icon('arrow')}</a>`:''}`,rid,preserve);
   }catch(e){if(seq===drawerToken)drawer('Ход проверки',back+esc(e.message));}
 }

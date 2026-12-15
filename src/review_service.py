@@ -13,7 +13,7 @@ from review_agent import DEFAULT_GOAL, run_agent
 from document_review import review_documents
 from reconciliation_config import fixed_profile
 from case_overview import build_overview
-from model_runtime import event_sink
+from model_runtime import api_failure, event_sink
 
 
 class ReviewService:
@@ -183,7 +183,7 @@ class ReviewService:
                 report = evidence.review(client, self.model, case_id)
             return self.record_spread(run, report, self.model), report
         except Exception as exc:
-            self.failed_attempt(run, 'spread', type(exc).__name__)
+            self.failed_attempt(run, 'spread', api_failure(exc))
             if owner is not None:
                 # The graph records this failed attempt as a step and finalizes
                 # an incomplete overview. The standalone API still reports the error.
@@ -245,6 +245,8 @@ class ReviewService:
             with self.lock:
                 job = self.jobs[run.run_id]
                 job["stage"] = event["stage"]
+                if event["stage"] == "balance_exhausted":
+                    job["error"] = "balance_exhausted"
                 job["events"].append(copy.deepcopy(event))
         token = event_sink.set(update)
         try:
@@ -265,7 +267,7 @@ class ReviewService:
         except Exception as exc:
             # Do not expose credentials, provider bodies or filesystem paths to the browser.
             with self.lock:
-                self.jobs[run.run_id].update(state="failed", stage="failed", error=type(exc).__name__)
+                self.jobs[run.run_id].update(state="failed", stage="failed", error=api_failure(exc))
                 self.persist(run.run_id)
 
         finally:

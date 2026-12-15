@@ -256,6 +256,85 @@ class AuditTests(unittest.TestCase):
         t.materials['other.csv']=t.materials['list.csv']
         self.assertEqual(t.begin()['skipped'],['tables'])
 
+    def test_multiple_rules_in_one_line_keep_verbatim_citations(self):
+        t = self.t
+        path = ROOT/'evaluation/week16/velopulse'
+        t.materials = {p.name: p.read_text() for p in (path/'materials').iterdir()}
+        state = t.begin()
+        self.assertEqual(state['state'], 'waiting')
+        expected = json.loads((path/'oracle.json').read_text())['mapping']
+        proposal = state['suggestion']
+        self.assertEqual({k: proposal['configuration'][k] for k in expected}, expected)
+        self.assertIn(dict(file='data_dictionary.md', line=6,
+                           quote=t.materials['data_dictionary.md'].splitlines()[5]), proposal['evidence'])
+        self.assertIsNone(CaseRun(t.case).profile)
+
+    def test_trim_is_bound_to_the_authorized_field_and_table(self):
+        t = self.t
+        doc = t.materials['data_dictionary.md']
+        for clause, expected in [
+                ('day указан в list.csv. Разрешено убрать внешние пробелы у team в list.csv.', 'team'),
+                ('team указан в list.csv. Разрешено убрать внешние пробелы в events.csv.', None)]:
+            t.materials['data_dictionary.md'] = doc.replace('Разрешено убрать внешние пробелы у team в list.csv.', clause)
+            first = t.begin()
+            self.assertEqual(first['state'], 'waiting')
+            self.assertEqual(first['suggestion']['configuration']['trim_column'], expected)
+            t.flow.resume(t.case, first['flow_id'], 'skip')
+            t.settled()
+        t.materials['data_dictionary.md'] = doc.replace(
+            'Разрешено убрать', 'Разрешено убрать внешние пробелы у day в list.csv. Разрешено убрать')
+        self.assertEqual(t.begin()['skipped'], ['tables'])
+
+    def test_billing_limit_stops_graph_and_retry_keeps_completed_documents(self):
+        import httpx
+        from openai import RateLimitError
+        t = self.t
+        self.fixture('bondscope')
+        error = RateLimitError('private API message', body={'code': 'credit_balance_exhausted'},
+                               response=httpx.Response(429, request=httpx.Request('POST', 'https://example.invalid')))
+        with patch.object(AdaptiveTestClient, 'create', side_effect=error) as calls, \
+                patch.object(evidence, 'review') as spread:
+            stopped = self.start()
+            self.assertEqual(calls.call_count, 1)
+            spread.assert_not_called()
+        self.assertEqual(stopped['steps'][-1]['stop_reason'], 'balance_exhausted')
+        self.assertEqual(stopped['skipped'], ['spread'])
+        archive = ReviewService(AdaptiveTestClient, 'test')
+        summary = archive.overview(t.case)
+        self.assertTrue(summary['balance_exhausted'])
+        self.assertFalse(summary['counts_complete'])
+        self.assertNotIn('private API message', json.dumps(archive.get(stopped['runs']['tables'])))
+        self.assertEqual(self.stamp(archive), 'ПРОВЕРКА НЕПОЛНАЯ')
+        ref = dict(file='brief.md', line=1, quote=CaseRun(t.case).raw['brief.md'].decode().splitlines()[0])
+        with patch.object(evidence, 'review', return_value=dict(status='no_issue', finding='OK',
+                                                                impact='OK', next_action='OK', evidence=[ref])):
+            retried = self.start(retry=True)
+        self.assertEqual(retried['plan'], ['tables', 'spread'])
+        current = t.service.overview(t.case)
+        self.assertFalse(current['balance_exhausted'])
+        self.assertTrue(current['counts_complete'])
+        self.assertEqual(current['reviews'][0]['run_id'], stopped['runs']['documents'])
+
+    def test_quota_and_throttling_have_different_retry_policies(self):
+        import httpx
+        from openai import RateLimitError
+        from model_runtime import completion
+        client = Mock()
+        request = client.chat.completions.create
+        def error(body):
+            return RateLimitError('private', body=body, response=httpx.Response(
+                429, request=httpx.Request('POST', 'https://example.invalid')))
+        request.side_effect = error({'error': {'type': 'insufficient_quota'}})
+        with self.assertRaises(RateLimitError):
+            completion(client)
+        self.assertEqual(request.call_count, 1)
+        request.reset_mock()
+        ok = SimpleNamespace(choices=[SimpleNamespace(message='ok')])
+        request.side_effect = [error({'code':'rate_limit_exceeded'}), ok]
+        with patch('model_runtime.sleep'):
+            self.assertIs(completion(client), ok)
+        self.assertEqual(request.call_count, 2)
+
     def test_relay_lab_exact_diff_with_untrusted_comment_and_source_isolation(self):
         from document_review import collect_sources, source_message
         from case_ingest import SCOPE_NAME

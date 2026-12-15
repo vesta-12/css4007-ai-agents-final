@@ -24,6 +24,7 @@ class FlowState(TypedDict, total=False):
     repairs: bool
     focused_retry: bool
     retry_from: str | None
+    balance_exhausted: bool
     plan: list
     runs: dict
     skipped: list
@@ -132,6 +133,13 @@ class CaseFlow:
         def execute(state):
             snapshot = check_version(state)
             self.update(state, mode)
+            if state.get('balance_exhausted'):
+                # Supersede any earlier success without making a new API call.
+                self.reviews.failed_attempt(snapshot, mode, 'balance_exhausted')
+                return {'runs': {**state['runs'], mode: snapshot.run_id},
+                        'skipped': [*state['skipped'], mode],
+                        'steps': trace(state, mode, run_id=snapshot.run_id, status='skipped',
+                                       stop_reason='balance_exhausted')}
             if mode == 'spread':
                 rid, _ = self.reviews.run_spread(snapshot.case_id, owner=state['flow_id'])
             else:
@@ -148,14 +156,18 @@ class CaseFlow:
             check_version(state)
             job = self.reviews.get(rid)
             status = ((job.get('result') or {}).get('outcome') or {}).get('status', 'failed')
-            return {'runs': {**state['runs'], mode: rid}, 'steps': trace(state, mode, run_id=rid, status=status)}
+            exhausted = job.get('error') == 'balance_exhausted'
+            return {'runs': {**state['runs'], mode: rid}, 'balance_exhausted': exhausted,
+                    'steps': trace(state, mode, run_id=rid, status=status,
+                                   **({'stop_reason': 'balance_exhausted'} if exhausted else {}))}
         return execute
 
     def finish(self, state):
         check_version(state)
         overview = self.reviews.overview(state['case_id'])
         return {'steps': trace(state, 'finish', skipped=state['skipped'], status=overview['status'],
-                               stop_reason='incomplete' if state['skipped'] or not overview['counts_complete'] else 'plan_completed')}
+                               stop_reason='balance_exhausted' if state.get('balance_exhausted') else
+                               'incomplete' if state['skipped'] or not overview['counts_complete'] else 'plan_completed')}
 
     def update(self, state, stage, rid=None):
         with self.reviews.lock:

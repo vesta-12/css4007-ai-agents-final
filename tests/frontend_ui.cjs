@@ -40,6 +40,7 @@ console.log('Overview distinguishes pending findings, incomplete totals and veri
   const code=fs.readFileSync(require.resolve('../frontend/desk.js'),'utf8');
   const noop=()=>'', dom={load:{},result:{}};
   Object.defineProperty(dom.result,'innerHTML',{set(value){
+    dom.html=value;
     if(value.includes('id="repairs"'))dom.repairs={checked:true};else delete dom.repairs;
   }});
   const screen=vm.createContext({$:(id)=>dom[id],info:{name:'Demo',revision:null},flow:{repairs:false,state:'finished'},
@@ -51,4 +52,14 @@ console.log('Overview distinguishes pending findings, incomplete totals and veri
   assert.equal(dom.repairs.checked,false);
   screen.flow.state='running';screen.paint();screen.flow.state='finished';screen.paint();
   assert.equal(dom.repairs.checked,false);
+  Object.assign(screen.overview,{balance_exhausted:true,status:'partial',counts_complete:false,
+    reviews:[{state:'finished',status:'checked'},{state:'failed'}]});
+  screen.paint();
+  assert.match(dom.html,/Пополните баланс/);
+  assert.match(dom.html,/id="run"[^>]*>Доделать проверку/);
+  assert.doesNotMatch(dom.html,/id="zip"/);
+  Object.assign(screen.overview,{balance_exhausted:false,status:'reviewed',counts_complete:true,
+    reviews:[{state:'finished',status:'checked'}]});
+  screen.paint();
+  assert.doesNotMatch(dom.html,/Пополните баланс|Доделать проверку/);
 }
