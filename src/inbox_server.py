@@ -258,12 +258,8 @@ class Inbox(BaseHTTPRequestHandler):
             if not isinstance(args, dict) or set(args) - {'case_id'}:
                 raise ValueError('Invalid case')
             case_id = args.get('case_id', bondscope.CASE)
-            snapshot = CaseRun(case_id)
-            if fixed_profile(bondscope.ROOT, case_id) != 'bondscope':
-                raise ValueError('Unsupported review')
-            with OpenAI(api_key=key, timeout=45, max_retries=1) as client:
-                report = evidence.review(client, get_model(), case_id)
-            report["run_id"] = self.server.reviews.record_spread(snapshot, report, get_model())
+            rid, report = self.server.reviews.run_spread(case_id)
+            report['run_id'] = rid
         except (APIError, ValueError, OSError) as exc:
             return self.json(502, {"error": f"Не удалось получить проверенный отчёт ({type(exc).__name__})."})
         finally:

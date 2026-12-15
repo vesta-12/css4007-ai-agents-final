@@ -3,11 +3,13 @@ import argparse
 import csv
 import json
 import os
+import re
 from pathlib import Path
 
 from dotenv import load_dotenv
 from openai import APIError, OpenAI
 
+from model_runtime import completion, InvalidReply
 from model_config import get_model, completion_options
 import bondscope
 from case_tools import CaseRun
@@ -37,7 +39,7 @@ def tools_for(case_id):
         tool_schema("inspect_table", "Profile one or two CSVs; compare full keys. Configured table pair and full key yield repair finding IDs. Reads latest draft.",
                     {"case_id": case, "table_ids": {"type": "array", "items": filename, "minItems": 1, "maxItems": 2},
                      "key": {"type": ["array", "null"], "items": filename, "minItems": 1, "maxItems": 5}}),
-        tool_schema("repair_table", "Apply one permitted repair to a current finding, write and verify a draft. Reinspect after each repair.",
+        tool_schema("repair_table", "Select a current finding; 4 or more eligible rows of the same rule are applied together. Verify each cell and reinspect after every draft.",
                     {"case_id": case, "finding_id": filename,
                      "rule": {"type": "string", "enum": ["trim_key", "fill_from_register"]}}),
         tool_schema("run_baseline", "Score declared attendance_demo majority baseline from separate training and validation files.",
@@ -85,6 +87,8 @@ def dispatch(run, name, arguments):
     methods = {"list_materials": run.list_materials, "find_evidence": run.find_evidence,
                "inspect_table": run.inspect_table, "repair_table": run.repair_table,
                "run_baseline": run.run_baseline}
+    if name == "repair_table":
+        args["batch"] = True
     return methods[name](**args)
 
 
@@ -118,6 +122,10 @@ def tools_for_turn(run, allow_repairs):
 
 def model_observation(name, result):
     """Keep the complete trace locally; avoid resending long policy quotes for each row."""
+    if name == 'repair_table' and result.get('batch'):
+        return dict(status=result['status'], verified=result['verified'], revision=result['revision'],
+                    rule=result['rule'], file=result['file'], changed_cells=len(result['diff']),
+                    draft_id=result['draft_id'], export_approved=False)
     if name != 'inspect_table' or not result.get('reconciliation_checked'):
         return result
     from collections import Counter
@@ -144,6 +152,9 @@ def run_agent(client, model, case_id, goal, max_steps=10, max_calls=12, allow_re
         raise ValueError("Goal must contain 1–4000 characters")
     if type(max_steps) is not int or type(max_calls) is not int or not (1 <= max_steps <= 20 and 1 <= max_calls <= 24):
         raise ValueError("Invalid execution limits")
+    explain = bool(re.match(r"^\s*(объясни|поясни|что такое|explain|what is)\b", goal, re.I)
+                   and not re.search(r"\.csv|\.md|\.txt|проверь|исправь|сверь|в этом кейсе|this case", goal, re.I)
+                   and not allow_repairs)
     run = case_run or CaseRun(case_id)
     if run.case_id != case_id:
         raise ValueError("Case run mismatch")
@@ -174,6 +185,9 @@ def run_agent(client, model, case_id, goal, max_steps=10, max_calls=12, allow_re
         )},
         {"role": "user", "content": goal},
     ]
+    if explain:
+        messages[0]["content"] = ("Explain the concept concisely in Russian, without inspecting any files. "
+                                  "Do not claim any case-specific results or changes. Return summary and empty result_steps.")
     calls = 0
     failures = {}
     summary = None
@@ -184,16 +198,22 @@ def run_agent(client, model, case_id, goal, max_steps=10, max_calls=12, allow_re
         progress("reasoning", model_step=step, tool_calls=calls)
         successful = [t["step"] for t in run.trace if t["result"].get("status") != "error"]
         try:
-            response = client.chat.completions.create(
-                model=model, messages=messages, tools=tools_for_turn(run, allow_repairs), tool_choice=next_tool_choice(run, allow_repairs),
+            response = completion(client,
+                model=model, messages=messages, tools=tools_for_turn(run, allow_repairs), tool_choice="none" if explain else next_tool_choice(run, allow_repairs),
                 parallel_tool_calls=False, response_format=final_format(successful), **completion_options(model, tools=True), timeout=120)
-        except APIError as exc:
+        except InvalidReply:
+            stop, error = "invalid_model_output", "Empty model response"
+            break
+        except (APIError, TimeoutError) as exc:
             stop, error = "api_error", type(exc).__name__
             break
         choice = response.choices[0]
         message = choice.message
         if choice.finish_reason in ("length", "content_filter") or isinstance(message.refusal, str):
             stop, error = "invalid_model_output", "Response incomplete or refused"
+            break
+        if explain and message.tool_calls:
+            stop, error = "invalid_model_output", "Tools disabled for explanations"
             break
         if not message.tool_calls:
             try:
@@ -213,6 +233,8 @@ def run_agent(client, model, case_id, goal, max_steps=10, max_calls=12, allow_re
                         raise ValueError("Inspect current draft after repair before finishing")
                     if any(f["repairable"] for f in latest["findings"]):
                         raise ValueError("Repairable findings remain. Call repair_table then inspect again")
+                if not successful and not explain:
+                    raise ValueError("No successful tool observations for this case")
                 stop = "model_finished"
             except (ValueError, OSError) as exc:
                 summary = None
@@ -259,8 +281,10 @@ def run_agent(client, model, case_id, goal, max_steps=10, max_calls=12, allow_re
                               if t["tool"] == "inspect_table" and "findings" in t["result"]), None)
     coverage_current = bool(latest_inspection and latest_inspection["revision"] == run.revision)
     outcome = structured_result(run, stop)
+    if explain and stop == "model_finished":
+        outcome.update(scope="explanation_only", status="explained", limitations=["Общее пояснение без проверки кейса."])
     progress("finished", outcome=outcome, stop_reason=stop, tool_calls=calls)
-    return {"outcome": outcome, "case_id": case_id, "model": model, "run_id": run.run_id, "goal": goal,
+    return {"outcome": outcome, "allow_repairs": allow_repairs, "case_id": case_id, "model": model, "run_id": run.run_id, "goal": goal,
             "stop_reason": stop, "error": error if stop != "model_finished" else None, "final_validation_errors": final_errors, "report": summary,
             "tool_calls": calls, "revision": run.revision, "trace": run.trace,
             "latest_table_check_current": coverage_current,
@@ -279,7 +303,7 @@ def main():
     key = os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY")
     if not key:
         parser.exit(1, "Set LLM_API_KEY in the project .env file.\n")
-    with OpenAI(api_key=key, timeout=45, max_retries=1) as client:
+    with OpenAI(api_key=key, timeout=45, max_retries=0) as client:
         result = run_agent(client, get_model(), args.case, args.goal, allow_repairs=args.allow_repairs)
     rendered = json.dumps(result, ensure_ascii=False, indent=2)
     if args.output:

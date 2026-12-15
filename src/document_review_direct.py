@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 from document_review import collect_sources, source_message, output_format, validate_report, constraint_findings
+from model_runtime import completion
 from model_config import completion_options
 from document_facts import document_facts
 
@@ -106,7 +107,7 @@ def review_documents_direct(client, model, run, on_event=None, *, grounded=False
     errors = []
     for attempt in range(2):
         emit("requirements")
-        response = client.chat.completions.create(model=model, messages=messages, response_format=schema,
+        response = completion(client, model=model, messages=messages, response_format=schema,
                                                   **completion_options(model, 10000), timeout=180)
         choice = response.choices[0]
         if choice.finish_reason != "stop" or isinstance(choice.message.refusal, str):

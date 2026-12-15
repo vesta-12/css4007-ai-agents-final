@@ -1,9 +1,11 @@
 """Week 12: search BondScope sources and review the spread criterion."""
 import argparse
 import json
+import re
 import os
 from pathlib import Path
 
+from model_runtime import completion
 from model_config import get_model, completion_options
 import bondscope
 
@@ -110,7 +112,7 @@ def review(client, model, case_id=bondscope.CASE):
         "the brief for scope, and CSV headers for columns. When the rubric has no spread row, cite actual remaining rubric rows. Use only the supplied passages."
     )
 
-    response = client.chat.completions.create(
+    response = completion(client,
         model=model,
         response_format=review_format(passages),
         **completion_options(model, 3500), timeout=120,
@@ -152,13 +154,24 @@ def review(client, model, case_id=bondscope.CASE):
     if passages and not refs:
         raise ValueError("Missing evidence references")
 
-    if report["status"] == "confirmed" and {
-        passages[ref]["file"] for ref in refs
-    } != set(statuses):
-        raise ValueError(
-            "A confirmed spread issue needs evidence from the rubric, brief and both tables"
-        )
-
+    if report["status"] != "incomplete":
+        rubric = {k:v["quote"] for k,v in passages.items() if v["file"] == "rubric.md"}
+        criteria = {k for k, line in rubric.items() if re.search(r"спред|\bspread\b", line, re.I)}
+        cited = set(refs)
+        cited_files = {passages[k]["file"] for k in refs}
+        if report["spread_requirement"] == "not_required":
+            if criteria or not any(k in cited and re.search(r"\|\s*\d+\s*\|", line)
+                                   for k, line in rubric.items()):
+                raise ValueError("Отсутствие критерия не подтверждено строками рубрики.")
+            # Include the complete examined rubric, not a single unrelated clause.
+            refs = list(dict.fromkeys([*refs, *rubric]))
+        elif not criteria.intersection(cited) or cited_files != set(statuses):
+            raise ValueError("Нужны критерий спреда, бриф и заголовки обеих таблиц.")
+        if report["spread_requirement"] == "required" and report["spread_inputs"] == "sufficient":
+            headers = [set(v["quote"].lower().split(",")) for v in passages.values() if v["file"] in TABLES]
+            if not any({"best_bid","best_ask"} <= cols and cols.intersection(
+                    {"close_time","snapshot_time","timestamp","as_of"}) for cols in headers):
+                raise ValueError("В таблицах не подтверждены одновременные цены покупки и продажи.")
     if missing:
         names = ", ".join(missing)
         if "rubric.md" in missing:
@@ -208,7 +221,7 @@ def main():
 
         try:
             result = review(
-                OpenAI(api_key=key, timeout=30, max_retries=1),
+                OpenAI(api_key=key, timeout=30, max_retries=0),
                 get_model(),
             )
         except APIError as exc:

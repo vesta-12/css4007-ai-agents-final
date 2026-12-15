@@ -14,6 +14,7 @@ from document_review import review_documents
 from case_profiles import reconciliation_profile
 from reconciliation_config import fixed_profile
 from case_overview import build_overview
+from model_runtime import event_sink
 
 
 class ReviewService:
@@ -33,6 +34,10 @@ class ReviewService:
         if path.resolve() != path or path.is_symlink():
             raise ValueError('Unsafe history path')
         return path
+
+    def decision_guard(self, run_id):
+        # Keep an independent revocation barrier across process restarts.
+        return self.archive_path(run_id).with_suffix('.pending')
 
     def public_job(self, run_id, job):
         return {'run_id': run_id, 'case_id': job['run'].case_id,
@@ -76,6 +81,9 @@ class ReviewService:
                 (record.get('result') is not None and
                  (not isinstance(record['result'], dict) or not isinstance(record['result'].get('outcome'), dict)))):
             raise ValueError('Invalid archived result')
+        if self.decision_guard(run_id).exists():
+            record['decisions'] = {}
+            record['decision_pending'] = True
         record['archived'] = True
         # Merely reading history does not grant export rights.
         if mask_export and record.get('result'):
@@ -150,6 +158,33 @@ class ReviewService:
             snapshot.check_sources()
             return 'otk-' + case_id + '-report.html', raw
 
+    def failed_attempt(self, run, mode, error):
+        with self.lock:
+            self.jobs[run.run_id] = dict(run=run, created_at=time.time(), mode=mode,
+                state='failed', stage='failed', events=[], decisions={}, result=None, error=error)
+            self.persist(run.run_id)
+            if not self.jobs[run.run_id].get('history_saved'):
+                raise ValueError('Не удалось записать начало проверки. Проверьте место на диске.')
+
+    def run_spread(self, case_id, *, owner=None):
+        import evidence
+        with self.lock:
+            self.check_owner(owner)
+            if any(j['state'] == 'running' for j in self.jobs.values()):
+                raise ValueError('Дождитесь завершения текущей проверки.')
+            run = CaseRun(case_id)
+            if fixed_profile(bondscope.ROOT, case_id) != 'bondscope':
+                raise ValueError('Unsupported review')
+            self.failed_attempt(run, 'spread', 'interrupted')
+            self.jobs[run.run_id].update(state='running', stage='checking', error=None)
+        try:
+            with self.client_factory() as client:
+                report = evidence.review(client, self.model, case_id)
+            return self.record_spread(run, report, self.model), report
+        except Exception as exc:
+            self.failed_attempt(run, 'spread', type(exc).__name__)
+            raise
+
     def record_spread(self, run, report, model):
         run.check_sources()
         outcome = dict(report, status={'confirmed': 'needs_input', 'incomplete': 'partial', 'no_issue': 'checked'}[report['status']],
@@ -157,7 +192,9 @@ class ReviewService:
         with self.lock:
             self.jobs[run.run_id] = {'run': run, 'created_at': time.time(), 'mode': 'spread', 'state': 'finished',
                 'stage': 'finished', 'events': [], 'decisions': {}, 'error': None,
-                'result': {'model': model, 'outcome': outcome, 'run_id': run.run_id, 'case_id': run.case_id}}
+                'result': {'model': model, 'outcome': outcome, 'run_id': run.run_id, 'case_id': run.case_id,
+                           'goal': 'Проверить выполнимость критерия спреда по рубрике и данным',
+                           'stop_reason': 'verification_incomplete' if outcome['status']=='partial' else 'model_finished'}}
             self.persist(run.run_id)
         return run.run_id
 
@@ -190,6 +227,8 @@ class ReviewService:
             run = CaseRun(case_id)
             if mode == "tables" and not run.profile and case_id != "attendance_demo":
                 raise ValueError("Сначала настройте сопоставление таблиц; сохранённые правила могли устареть.")
+            # On an abrupt shutdown the latest attempt must supersede any old success.
+            self.failed_attempt(run, mode, 'interrupted')
             self.jobs[run.run_id] = {"run": run, "mode": mode, "state": "running", "stage": "queued",
                                      "events": [], "result": None, "decisions": {}, "error": None, "created_at": time.time()}
             worker = threading.Thread(target=self.execute, args=(run, allow_repairs, mode, retry_from), daemon=True)
@@ -202,6 +241,7 @@ class ReviewService:
                 job = self.jobs[run.run_id]
                 job["stage"] = event["stage"]
                 job["events"].append(copy.deepcopy(event))
+        token = event_sink.set(update)
         try:
             with self.client_factory() as client:
                 if mode == 'documents' and retry_from:
@@ -212,6 +252,9 @@ class ReviewService:
                                    max_steps=20, max_calls=24, allow_repairs=allow_repairs,
                                    case_run=run, on_event=update)
             with self.lock:
+                if mode == 'documents':
+                    result.setdefault('goal', 'Проверить требования и сопоставить выводы с цитатами')
+                    result.setdefault('stop_reason', 'verification_incomplete' if result['outcome']['status']=='partial' else 'model_finished')
                 self.jobs[run.run_id].update(state="finished", stage="finished", result=result)
                 self.persist(run.run_id)
         except Exception as exc:
@@ -219,6 +262,9 @@ class ReviewService:
             with self.lock:
                 self.jobs[run.run_id].update(state="failed", stage="failed", error=type(exc).__name__)
                 self.persist(run.run_id)
+
+        finally:
+            event_sink.reset(token)
 
     def get(self, run_id):
         with self.lock:
@@ -268,14 +314,26 @@ class ReviewService:
         with self.lock:
             job = self.jobs.get(run_id) or self.restored_job(run_id)
             self.verified_bytes(job, draft_id, sha256)
-            job["decisions"][draft_id] = {"decision": decision, "sha256": sha256}
-            self.persist(run_id, job)
+            guard = self.decision_guard(run_id)
+            try:
+                guard.parent.mkdir(parents=True, exist_ok=True)
+                if guard.is_symlink():
+                    raise OSError('Unsafe decision path')
+                guard.touch(exist_ok=True)
+                job["decisions"][draft_id] = {"decision": decision, "sha256": sha256}
+                self.persist(run_id, job)
+                if not job.get('history_saved'):
+                    raise OSError('Decision not persisted')
+                guard.unlink()
+            except OSError as exc:
+                job["decisions"].clear()
+                raise ValueError('Не удалось записать решение. Проверьте место на диске и повторите подтверждение.') from exc
             return copy.deepcopy(job["decisions"][draft_id])
 
     def export(self, run_id, draft_id, sha256):
         with self.lock:
             job = self.jobs.get(run_id) or self.restored_job(run_id)
-            if job["decisions"].get(draft_id) != {"decision": "approved", "sha256": sha256}:
+            if self.decision_guard(run_id).exists() or job["decisions"].get(draft_id) != {"decision": "approved", "sha256": sha256}:
                 raise ValueError("Approve this exact draft before downloading")
             draft, raw = self.verified_bytes(job, draft_id, sha256)
             name = Path(draft["file"]).stem + "-reviewed.csv"

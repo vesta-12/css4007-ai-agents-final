@@ -21,6 +21,7 @@ def table_plan(item, profile):
     keys = item.get('key', {})
     key_text = ', '.join(k+'='+literal(v) for k,v in keys.items())
     source_key = {src: keys.get(dst) for dst,src in zip(profile['key'],profile.get('source_key',profile['key']))}
+    target = item.get('file') or target
     where = f"{target}, строка {item['line']}; ключ: {key_text}"
     source_where = f"{source}, ключ: "+', '.join(k+'='+literal(v) for k,v in source_key.items())
     plan = dict(title=item['title'], owner='Организатор кейса', phase=2, category='decision',

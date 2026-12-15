@@ -10,6 +10,7 @@ import re
 
 from document_facts import document_facts
 from document_review import output_format, validate_report
+from model_runtime import completion
 from model_config import completion_options, task_model
 
 MAX_AUDIT_CHARS = 80000
@@ -133,7 +134,7 @@ def audit_checks(client, checks, passages, model=None, coverage=None):
             candidate['filenames_absent_from_this_copy'] = [
                 n for n in check.get('missing_materials', [])
                 if n not in coverage and any(n in r['quote'] for r in check['evidence'])]
-    response = client.chat.completions.create(model=model, messages=[{'role': 'system', 'content': AUDIT_PROMPT},
+    response = completion(client, model=model, messages=[{'role': 'system', 'content': AUDIT_PROMPT},
         {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False)}], response_format=schema,
         **completion_options(model, 6000), timeout=180)
     choice = response.choices[0]
@@ -187,7 +188,7 @@ def correct_checks(client, checks, decisions, passages, run):
         'Keep proposed_wording empty unless directly justified; actions requesting organizer choices must remain conditional. '
         'Only exact supplied file:line IDs in evidence. Do not introduce new candidates.'
     )
-    response = client.chat.completions.create(model=task_model('correction'), messages=[{'role': 'system', 'content': prompt},
+    response = completion(client, model=task_model('correction'), messages=[{'role': 'system', 'content': prompt},
         {'role': 'user', 'content': json.dumps({'candidates': {key:check for key,check in zip(identities,checks)},
           'audit': {key:decision for key,decision in zip(identities,decisions)},
           'scope': 'Excerpts only, not proof of whole-package absence.', 'passages': {r: p['quote'] for r, p in visible.items()},

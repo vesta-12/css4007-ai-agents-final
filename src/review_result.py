@@ -1,6 +1,17 @@
 """Evidence-bound product results. Model prose never grants a successful edit."""
 
+DATA_ERRORS = {'conflicting_existing_value', 'conflicting_existing_price', 'invalid_source_value',
+               'invalid_target_value', 'invalid_date', 'invalid_source_key', 'invalid_record_id',
+               'duplicate_source_key', 'invalid_source_field', 'empty_table'}
+
 REASONS = {
+    "invalid_date": ("Некорректная дата", "Проверьте формат даты и календарный день в исходной записи."),
+    "invalid_target_value": ("Значение вне допустимого диапазона", "Сверьте тип и допустимые значения со словарём. Заполненное поле оставлено без изменений."),
+    "invalid_source_field": ("Некорректное значение источника", "Уточните тип и допустимые значения по исходной записи."),
+    "invalid_source_key": ("Неверный ключ источника", "Проверьте все части ключа, включая календарные даты."),
+    "invalid_record_id": ("Неоднозначный идентификатор записи", "Укажите непустой уникальный идентификатор строки источника."),
+    "duplicate_source_key": ("Повтор ключа в источнике", "Уточните, какая запись является подтверждающей."),
+    "empty_table": ("В таблице нет записей", "Проверьте выгрузку: файл содержит только заголовок."),
     "unconfirmed_existing_value": ("Заполненное значение не подтверждено", "Запросить основание для существующего значения по полному ключу. Сохранить значение: отсутствие записи в частичной выборке не доказывает ошибку или отсутствие события."),
     "surrounding_whitespace": ("Внешние пробелы в ключе", "Создать черновик с нормализованным ключом и повторить сопоставление."),
     "trim_blocked_by_policy_or_key_ambiguity": ("Нормализация ключа заблокирована", "Уточнить правило нормализации и проверить, не объединит ли оно разные строки."),
@@ -47,7 +58,7 @@ def structured_result(run, stop):
         status = "partial"
     else:
         status = "needs_input" if remaining else "checked"
-    changes = [dict(change, file=r["file"], revision=r["revision"], source=r.get("source"),
+    changes = [dict(change, file=r["file"], revision=r["revision"], source=change.get("source", r.get("source")),
                     evidence=r["evidence"])
                for r in run.repairs.values() for change in r["diff"]]
     drafts = {}

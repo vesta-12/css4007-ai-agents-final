@@ -15,7 +15,7 @@ def restore(record, *, require_export=True):
         raise ValueError('No completed exportable review')
     run = CaseRun(record['case_id'])
     version = record.get('reconciliation_version', 1)
-    if type(version) is not int or version not in (1, 2):
+    if type(version) is not int or version not in (1, 2, 3):
         raise ValueError('Unsupported reconciliation version')
     run.reconciliation_version = version
     if ((not run.profile and run.case_id != 'attendance_demo') or record.get('source_hashes') !=
@@ -45,7 +45,7 @@ def restore(record, *, require_export=True):
         elif name == 'run_baseline':
             actual = run.run_baseline(args['train_id'], args['validation_id'], args['target'], args['metric'])
         else:
-            actual = run.repair_table(args['finding_id'], args['rule'], persist=False)
+            actual = run.repair_table(args['finding_id'], args['rule'], persist=False, batch=version >= 3)
         if actual != saved:
             raise ValueError('Archived step no longer matches runtime validation')
         run.trace.append(dict(event, result=actual))

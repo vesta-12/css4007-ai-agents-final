@@ -11,13 +11,13 @@ from langgraph.graph import StateGraph, START, END
 from langgraph.types import Command, interrupt
 
 import bondscope
-import evidence
 from case_tools import CaseRun, fingerprint
 from mapping_proposal import propose
 from reconciliation_config import canonical, digest, atomic_write
 
 
 class FlowState(TypedDict, total=False):
+    goal: str
     case_id: str
     flow_id: str
     version: str
@@ -93,7 +93,11 @@ class CaseFlow:
             for mode in plan:
                 row = next((r for r in overview['reviews'] if r['mode'] == mode), None)
                 if row and row['state'] == 'finished' and row['status'] in ('checked', 'needs_input'):
-                    continue
+                    if mode != 'tables' or not run.profile:
+                        continue
+                    last = self.reviews.get(row['run_id'])['result'] or {}
+                    if last.get('allow_repairs') is state['repairs']:
+                        continue
                 if mode == 'documents' and row and row['state'] == 'finished' and row['status'] == 'partial':
                     previous = self.reviews.get(row['run_id'])['result'] or {}
                     if (previous.get('strategy') in ('analysis_then_grounding', 'focused_recheck') and
@@ -103,7 +107,8 @@ class CaseFlow:
             if todo:
                 plan = todo
         return {'plan': plan, 'suggestion': suggestion, 'skipped': skipped, 'retry_from':retry_from,
-                'steps': trace(state, 'inventory', files=list(run.raw), plan=plan)}
+                'steps': trace(state, 'inventory', goal=state['goal'], files=list(run.raw), plan=plan,
+                               focused_retry=state['focused_retry'], repairs=state['repairs'], skipped=skipped)}
 
     def permission(self, state):
         proposal = state['suggestion']
@@ -124,9 +129,7 @@ class CaseFlow:
             snapshot = check_version(state)
             self.update(state, mode)
             if mode == 'spread':
-                with self.reviews.client_factory() as client:
-                    report = evidence.review(client, self.reviews.model, snapshot.case_id)
-                rid = self.reviews.record_spread(snapshot, report, self.reviews.model)
+                rid, _ = self.reviews.run_spread(snapshot.case_id, owner=state['flow_id'])
             else:
                 rid = self.reviews.start(state['case_id'], mode=mode, owner=state['flow_id'],
                                          retry_from=state.get('retry_from') if mode == 'documents' else None,
@@ -146,7 +149,9 @@ class CaseFlow:
 
     def finish(self, state):
         check_version(state)
-        return {'steps': trace(state, 'finish', skipped=state['skipped'])}
+        overview = self.reviews.overview(state['case_id'])
+        return {'steps': trace(state, 'finish', skipped=state['skipped'], status=overview['status'],
+                               stop_reason='incomplete' if state['skipped'] or not overview['counts_complete'] else 'plan_completed')}
 
     def update(self, state, stage, rid=None):
         with self.reviews.lock:
@@ -181,7 +186,8 @@ class CaseFlow:
         if type(allow_repairs) is not bool or type(focused_retry) is not bool:
             raise ValueError('Выберите режим проверки.')
         run = CaseRun(case_id)
-        data = FlowState(case_id=case_id, flow_id=uuid.uuid4().hex, repairs=allow_repairs,
+        data = FlowState(goal='Проверить материалы и подготовить разрешённые правки' if allow_repairs
+                         else 'Проверить материалы без исправлений', case_id=case_id, flow_id=uuid.uuid4().hex, repairs=allow_repairs,
                          version=version(run), steps=[], runs={}, plan=[], skipped=[], focused_retry=focused_retry)
         return self.launch(data, data)
 

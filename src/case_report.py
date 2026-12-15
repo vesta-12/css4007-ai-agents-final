@@ -1,3 +1,4 @@
+from review_result import DATA_ERRORS
 """Portable factual case report. No model calls, network assets or source edits."""
 from pathlib import Path
 from reconciliation_config import canonical, digest
@@ -131,7 +132,7 @@ def assemble(run, name, records, overview):
                 section['baseline'] = copy.deepcopy(outcome.get('baseline'))
                 for item in outcome.get('recommendations', []):
                     section['findings'].append(dict(title=item['title'], status=(
-                        'data_issue' if item.get('reason') in ('conflicting_existing_value','conflicting_existing_price','invalid_source_value') else
+                        'data_issue' if item.get('reason') in DATA_ERRORS else
                         'missing_input' if item.get('reason') in ('missing_or_ambiguous_confirmation','incomplete_target_key') else 'ambiguous'), text=item['action'],
                         key=item.get('key'), before=item.get('before'), source_value=item.get('source_value'),
                         action='', question='', proposal='', references=citations(item)))

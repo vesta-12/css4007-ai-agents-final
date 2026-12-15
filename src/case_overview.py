@@ -1,3 +1,4 @@
+from review_result import DATA_ERRORS
 """Combine independent review results without inventing findings or readiness."""
 def build_overview(case_id, records, capabilities):
     modes = ['documents'] + (['tables'] if capabilities['tables'] or any(r['mode'] == 'tables' for r in records) else []) + (['spread'] if capabilities.get('spread') else [])
@@ -48,7 +49,7 @@ def build_overview(case_id, records, capabilities):
             counts['questions'] += max(0, (outcome.get('unresolved_count', 0) or 0) - len(recommendations))
             for index, item in enumerate(recommendations):
                 reason = item.get('reason', '')
-                group = ('problems' if reason in ('conflicting_existing_value', 'conflicting_existing_price', 'invalid_source_value') else
+                group = ('problems' if reason in DATA_ERRORS else
                          'missing_inputs' if reason in ('missing_or_ambiguous_confirmation', 'incomplete_target_key', 'unconfirmed_existing_value') else 'questions')
                 counts[group] += 1
                 findings.append({'group': group, 'title': item.get('title', 'Запись требует проверки'),

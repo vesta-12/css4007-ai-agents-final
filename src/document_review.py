@@ -9,6 +9,7 @@ import copy
 from pathlib import Path
 from collections import defaultdict
 from case_tools import read_table
+from model_runtime import completion
 from model_config import completion_options
 
 MAX_CONTEXT = 300000
@@ -325,7 +326,7 @@ def review_documents(client, model, run, on_event=None):
         for attempt in range(2):
             emit(stage)
             model_calls += 1
-            response = client.chat.completions.create(model=model, messages=messages,
+            response = completion(client, model=model, messages=messages,
                 response_format=schema, **completion_options(model, 10000 if stage == "adjudicating" else 6500), timeout=180)
             choice = response.choices[0]
             if choice.finish_reason != "stop" or isinstance(choice.message.refusal, str):

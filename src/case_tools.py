@@ -18,6 +18,7 @@ MAX_ROWS = 5000
 MAX_FINDINGS = 60
 REPAIR_RULES = ("trim_key", "fill_from_register")
 from case_profiles import reconciliation_profile
+from table_quality import invalid_key, invalid_source_rows, problem, valid_value
 
 
 def fingerprint(raw):
@@ -60,7 +61,7 @@ def index_rows(table, key):
 class CaseRun:
     def __init__(self, case_id):
         self.case_id = case_id
-        self.reconciliation_version = 2
+        self.reconciliation_version = 3
         self.profile = reconciliation_profile(case_id)
         self.materials = bondscope.list_materials(case_id)
         self.folder = bondscope.ROOT / "cases" / case_id
@@ -155,6 +156,9 @@ class CaseRun:
             and key == self.profile["key"])
         if reconciliation_checked:
             found = self.reconciliation_findings(tables)
+        if self.reconciliation_version >= 3 and len(found) > MAX_FINDINGS:
+            # Keep remaining work visible even if the beginning has many blocked rows.
+            found.sort(key=lambda item: not item["repairable"])
         public = []
         for finding in found[:MAX_FINDINGS]:
             identity = json.dumps([self.revision, finding], ensure_ascii=False, sort_keys=True).encode()
@@ -181,16 +185,57 @@ class CaseRun:
                                   for r in summary["rows"])
         target_index = index_rows(summary, key)
         findings = []
+        strict = self.reconciliation_version >= 3
+        invalid_sources = set()
+        if strict:
+            for name, table in tables.items():
+                if not table["rows"]:
+                    findings.append(problem(name, 1, {}, "empty_table"))
+            for i, col, reason in invalid_source_rows(p, register, source_key):
+                record = register["rows"][i]
+                findings.append(problem(p["source"], register["lines"][i],
+                    dict(zip(key, (record[k] for k in source_key))), reason, col, record[col]))
+                invalid_sources.add(i)
+            for i, record in enumerate(register["rows"]):
+                raw_key = tuple(record[k] for k in source_key)
+                val = record[source_value]
+                if raw_key not in target_index and i not in invalid_sources:
+                    if len(source_index[raw_key]) > 1:
+                        findings.append(problem(p["source"], register["lines"][i],
+                            dict(zip(key, raw_key)), "duplicate_source_key"))
+                    elif val and not valid_value(p, source_value, val):
+                        findings.append(problem(p["source"], register["lines"][i],
+                            dict(zip(key, raw_key)), "invalid_source_field", source_value, val))
         for index, row in enumerate(summary["rows"]):
             clean_key = tuple(row[k].strip() if k == trim else row[k] for k in key)
             key_value = tuple(row[k] for k in key)
             base = {"file": p["target"], "row": index, "line": summary["lines"][index],
                     "key": dict(zip(key, key_value))}
             matches = source_index.get(key_value, [])
+            if strict:
+                def reject(reason, column):
+                    findings.append(problem(p["target"], base["line"], base["key"], reason,
+                                            column, row.get(column)))
+                bad = invalid_key(row, key)
+                if bad:
+                    reject("invalid_date" if row[bad].strip() else "incomplete_target_key", bad)
+                    continue
+                if len(target_index[key_value]) > 1:
+                    reject("duplicate_target_key", key[0])
+                    continue
+                if row[target_value] and not valid_value(p, target_value, row[target_value]):
+                    reject("invalid_target_value", target_value)
+                    continue
+                if "indicative_price" in row and not valid_value(p, "indicative_price", row["indicative_price"]):
+                    reject("invalid_target_value", "indicative_price")
+                    continue
+                if any(i in invalid_sources for i in matches):
+                    continue
             if trim and row[trim] != row[trim].strip():
                 refs = refs_for("trim_key")
                 allowed = (bool(refs) and all(v.strip() for v in clean_key) and normalized_keys[clean_key] == 1
-                           and len(source_index.get(clean_key, [])) == 1)
+                           and len(source_index.get(clean_key, [])) == 1
+                           and not invalid_sources.intersection(source_index.get(clean_key, [])))
                 findings.append(dict(base, column=trim, before=row[trim], after=row[trim].strip(),
                                      rule="trim_key", repairable=bool(allowed), evidence=refs,
                                      reason="surrounding_whitespace" if allowed else "trim_blocked_by_policy_or_key_ambiguity"))
@@ -201,10 +246,15 @@ class CaseRun:
                                          "values": register["rows"][i]} for i in matches]))
                 continue
             value = register["rows"][matches[0]][source_value] if len(matches) == 1 else ""
+            if strict and matches and row[target_value] and not valid_value(p, source_value, value):
+                source_line = register["lines"][matches[0]]
+                findings.append(problem(p["source"], source_line, base["key"], "invalid_source_field", source_value, value))
+                continue
             if row[target_value] == "":
                 refs = refs_for("fill_from_register")
-                valid_value = bool(value.strip()) and (p["allowed_values"] is None or value in p["allowed_values"])
-                allowed = valid_value and bool(refs) and len(target_index[key_value]) == 1 and all(v.strip() for v in key_value)
+                value_valid = (valid_value(p, source_value, value) if strict else
+                               bool(value.strip()) and (p["allowed_values"] is None or value in p["allowed_values"]))
+                allowed = value_valid and bool(refs) and len(target_index[key_value]) == 1 and all(v.strip() for v in key_value)
                 finding = dict(base, column=target_value, before="", after=value or None,
                                rule="fill_from_register", repairable=bool(allowed), evidence=refs,
                                reason=("authoritative_match" if allowed else
@@ -212,7 +262,7 @@ class CaseRun:
                                        "blocked_by_key_normalization" if trim and row[trim] != row[trim].strip() else
                                        "duplicate_target_key" if len(target_index[key_value]) > 1 else
                                        "missing_authority" if not refs else
-                                       "invalid_source_value" if value and not valid_value else
+                                       "invalid_source_value" if value and not value_valid else
                                        "missing_or_ambiguous_confirmation"))
                 if matches:
                     finding["source"] = {"file": p["source"], "line": register["lines"][matches[0]],
@@ -230,7 +280,7 @@ class CaseRun:
                                              "column": source_value, "record_id": register["rows"][matches[0]][p["source_id"]] if p["source_id"] is not None else register["lines"][matches[0]], "record_id_column": p["source_id"]}))
         return findings
 
-    def repair_table(self, finding_id, rule, *, persist=True):
+    def repair_table(self, finding_id, rule, *, persist=True, batch=False):
         self.check_sources()
         if finding_id in self.repairs:
             previous = self.repairs[finding_id]
@@ -244,18 +294,27 @@ class CaseRun:
             raise ValueError("This finding has no permitted repair")
         before = self.table(finding["file"])
         draft = copy.deepcopy(before)
-        row, column = finding["row"], finding["column"]
-        if draft["rows"][row][column] != finding["before"]:
-            raise ValueError("Cell changed since inspection")
-        draft["rows"][row][column] = finding["after"]
+        members = [(finding_id, finding)]
+        if batch:
+            peers = [(key, f) for key, f in self.findings.items()
+                     if f["revision"] == self.revision and f.get("repairable")
+                     and f.get("rule") == rule and f["file"] == finding["file"]]
+            if len(peers) >= 4:
+                members = sorted(peers, key=lambda pair: pair[1]["row"])
+        expected = []
+        for _, item in members:
+            row, column = item["row"], item["column"]
+            if draft["rows"][row][column] != item["before"]:
+                raise ValueError("Cell changed since inspection")
+            draft["rows"][row][column] = item["after"]
+            expected.append(dict(row=row, line=before["lines"][row], column=column,
+                                 before=item["before"], after=item["after"]))
         diff = []
         for index, (old, new) in enumerate(zip(before["rows"], draft["rows"])):
             for field in before["header"]:
                 if old[field] != new[field]:
                     diff.append({"row": index, "line": before["lines"][index], "column": field,
                                  "before": old[field], "after": new[field]})
-        expected = [{"row": row, "line": before["lines"][row], "column": column,
-                     "before": finding["before"], "after": finding["after"]}]
         p = self.profile
         old_keys = index_rows(before, p["key"])
         new_keys = index_rows(draft, p["key"])
@@ -263,13 +322,21 @@ class CaseRun:
         raw = table_bytes(draft)
         reread = read_table(raw)
         source = self.table(p["source"])
-        match = index_rows(source, p.get("source_key", p["key"])).get(
-            tuple(draft["rows"][row][k] for k in p["key"]), [])
-        verified = diff == expected and not collisions and len(match) == 1 and reread["rows"] == draft["rows"]
-        if rule == "fill_from_register":
-            verified = verified and len(match) == 1 and source["rows"][match[0]][p["source_value"]] == draft["rows"][row][column]
-        if not verified:
+        source_index = index_rows(source, p.get("source_key", p["key"]))
+        if diff != expected or collisions or reread["rows"] != draft["rows"] or len(raw) > MAX_BYTES:
             raise ValueError("Post-repair verification failed")
+        for edit, (_, item) in zip(diff, members):
+            row = reread["rows"][edit["row"]]
+            match = source_index.get(tuple(row[k] for k in p["key"]), [])
+            if len(match) != 1:
+                raise ValueError("No unique source after repair")
+            if rule == "fill_from_register":
+                value = source["rows"][match[0]][p["source_value"]]
+                if (value != row[edit["column"]] or edit["before"] or
+                        not valid_value(p, p["source_value"], value)):
+                    raise ValueError("Unverified transfer")
+            if len(members) > 1:
+                edit["source"] = item.get("source")
         self.check_sources()
         folder = bondscope.ROOT / ".private" / "runs" / self.run_id
         draft_id = f"draft-{self.revision + 1}"
@@ -296,6 +363,9 @@ class CaseRun:
                   "path": str(destination.relative_to(bondscope.ROOT)), "file": finding["file"], "sha256": fingerprint(raw),
                   "diff": diff, "evidence": finding["evidence"], "source": finding.get("source"),
                   "verified": True, "export_approved": False, "revision": self.revision}
+        if len(members) > 1:
+            result["batch"] = [key for key, _ in members]
+            result["source"] = None
         self.repairs[finding_id] = result
         return result
 

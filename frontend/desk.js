@@ -33,7 +33,7 @@ const stages={...modes, planning:'Изучаем состав кейса', inven
   confirm_mapping:'Правило подтверждено',skip_mapping:'Сверка пропущена',finish:'Сводка подготовлена', queued:'Начинаем проверку',
   reading:'Читаем материалы',requirements:'Сравниваем условия с данными', verifying:'Проверяем выводы по источникам',
   correcting_analysis:'Уточняем спорные выводы',reasoning:'Выбираем следующее действие',checking:'Сверяем записи',
-  repairing:'Готовим исправленную копию',tool_complete:'Получен результат инструмента', discovering:'Изучаем файлы',
+  retrying:'Повторяем запрос после временного сбоя',repairing:'Готовим исправленную копию',tool_complete:'Получен результат инструмента', discovering:'Изучаем файлы',
   finished:'Проверка завершена',failed:'Проверка прервана',running:'Идёт проверка',waiting:'Нужно подтверждение',
   checked:'Проверено',needs_input:'Есть замечания',partial:'Проверка неполная',stale:'Версия изменилась',not_started:'Не запускалась'};
 const fmtDate=t=>t?new Date(t*1000).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
@@ -179,7 +179,7 @@ function progressView(){
     <div class="links">${eventsLink}</div>`;
 }
 function paint(){
-  const repairsAllowed=$('repairs')?.checked??!info.revision;
+  const repairsAllowed=$('repairs')?.checked??flow.repairs??!info.revision;
   $('load').hidden=true;$('result').hidden=false;
   const o=overview, m=o.metrics;
   const heading=versionLinks()+`<h1>${esc(info.revision?.base||info.name)}</h1><p class="lead">${fileCount(numberOfFiles())}${o.history.length?' · Последний запуск '+fmtDate(o.history[0].created_at):''}</p>`;
