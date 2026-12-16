@@ -1,0 +1,31 @@
+{
+  "format_and_import": "passed",
+  "participant_files": 9,
+  "target_rows": 30,
+  "source_rows": 29,
+  "user_workspace_imported": false,
+  "testing_environment": "isolated temporary folder",
+  "model_calls": 0,
+  "live_model_analysis": "not_run",
+  "expected_changes_match": true,
+  "changed_cells": 6,
+  "changed_rows": 4,
+  "initial_findings": 25,
+  "initial_repairable_actions": 4,
+  "final_unresolved_findings": 19,
+  "final_unresolved_rows": 18,
+  "final_reasons": {
+    "missing_or_ambiguous_confirmation": 5,
+    "conflicting_existing_value": 2,
+    "ambiguous_source_key": 2,
+    "invalid_source_value": 3,
+    "incomplete_target_key": 1,
+    "duplicate_target_key": 2,
+    "trim_blocked_by_policy_or_key_ambiguity": 1,
+    "blocked_by_key_normalization": 1,
+    "unconfirmed_existing_value": 2
+  },
+  "original_files_unchanged": true,
+  "oracle_sha256": "fa7970d7235a55544d52a31c9506b67504f8752bc5282d20245c6f6e5b343430",
+  "scope": "Validates parsing, import, saved mapping and deterministic repairs only. Does not measure agent selection, document recall or injection resistance."
+}
