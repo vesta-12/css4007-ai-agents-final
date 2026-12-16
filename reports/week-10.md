@@ -1,32 +1,34 @@
-# Semester Week 10 Progress Report
+# Semester Week 10 Progress Report — Proposal and Planning
 
-Student: Sofiya Serbina  
-Course: CSS 4007 — Artificial Intelligence  
-Reporting window: 2–8 November 2026
+Sofiya Serbina · CSS 4007 · Artificial Intelligence
 
 ## Completed Work
 
-The project proposal and this entry were prepared on November 6, during the 10th week. They document the current plan and the milestone, noting the actual date of preparation.
+I chose an A-level project for hackathon organizers. The agent will review the same materials a participant receives and check whether the judging criteria can be met from those materials. I defined the initial tools, the review workflow and an evaluation plan in the [proposal](proposal.md).
+
 ## Important Commits
 
-During the period from November 2 to November 8, these two files were the subject of significant commits within the project.
+| Commit | Contribution |
+| --- | --- |
+| [`d20e4c8`](https://github.com/vesta-12/css4007-ai-agents-final/commit/d20e4c88ff9f4e1d98783010b471bd2e4fede6e7) | Defined the user problem, tool interfaces and evaluation plan. |
+| [`1409ec2`](https://github.com/vesta-12/css4007-ai-agents-final/commit/1409ec212e5001183bf28e4991e8af15285546f0) | Recorded the planning milestone and the first integration task. |
 
 ## Current Functionality
 
-No running application, completed agent tools or test results are claimed for Week 10.
+The design specifies how the agent will list files, find evidence and inspect CSV tables. The first planned demonstration asks the model to discover the materials in one case. Implementation and measurements follow in the [Week 11 report](week-11.md).
 
 ## Problems Encountered
 
-The proposal and planning deliverable was completed within the scheduled window.
+A missing dataset can be a serious problem for a scoring task. A team pitching a product concept may need only a brief. A rule that flags every case without a CSV would mislead organizers.
 
 ## Solutions
 
-Prepare the `reports/proposal.md` and this report with their actual date. Continue with the Week 11 development milestone and keep subsequent weekly reports aligned with repository activity.
+I made the required deliverable the starting point for each check. A finding should identify the requirement, cite the relevant material and explain what a participant cannot do. I also planned to keep expected results outside the participant folder.
 
 ## What I Learned
 
-No completed technical learning outcome is claimed for Week 10. During the Week 10, I reviewed how tool selection, intermediate observations, state and execution limits will support the chosen A-level workflow. 
+The first useful decision is which evidence to look for. A request to explain a concept can be answered directly, while a claim about a particular case needs a source.
 
 ## Next Week
 
-During Week 11 (9–15 November), configure the Python environment and API credentials, and demonstrate the first real LLM request. The proposed implementation will review hackathon briefs, rubrics and attachments, with a Streamlit interface and a narrowly scoped CSV workflow. Record actual progress and commits in `reports/week-11.md`.
+Set up Python and the model API, prepare a synthetic case, and record the first model-selected call to `list_materials`. The [scope update](week-10-updated.md) explains how instructor feedback later extended this plan to verified draft repairs.

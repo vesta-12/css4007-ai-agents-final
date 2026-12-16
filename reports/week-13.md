@@ -12,9 +12,9 @@ I added a small synthetic attendance_demo case to exercise the planned majority-
 
 ## Important Commits
 
-This report accompanies the commit named `Integrate five case-review tools with verified repairs and baseline evaluation`.
+[`ec2a8db`](https://github.com/vesta-12/css4007-ai-agents-final/commit/ec2a8dbafdc0917f6e6544f7ce63ab117c4db160) integrated the five review tools, verified repairs and baseline evaluation. [`fa1148f`](https://github.com/vesta-12/css4007-ai-agents-final/commit/fa1148fdd89cc328e9e1d01144fd00deef17768f) added the organizer-run results to this report.
 
-The commit includes CSV inspection, the two verified draft repairs, the majority baseline and its synthetic case, the model-selected execution loop, permission checks, regression tests and recorded real-model evaluations.
+The integration includes a model-selected execution loop, permission checks, regression tests and recorded real-model evaluations.
 
 ## Current Functionality
 

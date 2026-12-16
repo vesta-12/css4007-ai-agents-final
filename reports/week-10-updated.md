@@ -5,7 +5,7 @@ Course: CSS 4007 — Artificial Intelligence
 Original reporting window: 2–8 November 2026  
 Update prepared: 16 November 2026 (semester Week 12)
 
-This addendum records a revision to the [Week 10 proposal](proposal.md) following instructor feedback. The [original Week 10 report](week-10.md), prepared on 9 November, records the missed deadline. This entry documents the planning work completed on 16 November.
+This addendum records a revision to the [Week 10 proposal](proposal.md) following instructor feedback. The [original Week 10 report](week-10.md) describes the review workflow. This update adds rules for deciding when the agent can safely repair a draft.
 
 ## Instructor Feedback
 

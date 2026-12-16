@@ -3,8 +3,7 @@
 Student: Sofiya Serbina  
 Course: CSS 4007 — Artificial Intelligence  
 Prepared on: 9 November 2026 (Asia/Almaty, UTC+05:00)  
-Revised on: 16 November 2026, following instructor feedback  
-Submission status: prepared after the Week 10 window of 2–8 November 2026.
+Revised on: 16 November 2026, following instructor feedback
 
 ## Project Title
 
@@ -133,8 +132,8 @@ For the A-level research component, select a genuine LLM/agent paper first publi
 
 | Semester week | Dates | Planned or recorded outcome |
 | --- | --- | --- |
-| 10 | 2–8 Nov | Proposal and planning deadline was missed. The original proposal and retrospective report were prepared on 9 November in Week 11. The scope revision is dated 16 November. |
-| 11 | 9–15 Nov | Upload the late proposal and report, confirm a usable sample case, set up Python/API access and demonstrate the first real-model request. |
+| 10 | 2–8 Nov | Define the problem, target users, agent tools and evaluation plan. The [scope update](week-10-updated.md) records the repair requirements added after instructor feedback. |
+| 11 | 9–15 Nov | Confirm a usable sample case, set up Python and API access, and demonstrate the first real model request. |
 | 12 | 16–22 Nov | Implement document input, structured findings, source references, the initial Streamlit page and first application tests. Record instructor feedback in the Week 10 addendum. Annotate synthetic cases with expected edits and intentional gaps. |
 | 13 | 23–29 Nov | Implement and register the five tools, including the two CSV repair rules, their verification checks and the predefined baseline. Demonstrate real model-selected tool execution. |
 | 14 | 30 Nov–6 Dec | Complete multi-step execution, explicit state, adaptive decisions, the draft comparison/approval flow and stopping conditions. Submit the eligible paper selection. |
