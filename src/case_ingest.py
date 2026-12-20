@@ -78,6 +78,18 @@ def case_metadata(root, case_id):
         return {}
 
 
+def material_suffix(name):
+    """Validate participant filenames before preview, storage or later ZIP export."""
+    if (not isinstance(name, str) or len(name) > 140 or not name.strip() or name.startswith('.') or
+            any(c in name for c in ':/\\\x00') or any(ord(c) < 32 for c in name) or
+            name != unicodedata.normalize('NFC', name) or name.casefold() in {SCOPE_NAME.casefold(), "_otk_reconciliation.md"}):
+        raise ValueError('Переименуйте файл. Уберите двоеточия, разделители пути и служебные имена.')
+    suffix = Path(name).suffix.lower()
+    if suffix not in {'.md', '.txt', '.csv', '.docx'}:
+        raise ValueError('Пока поддерживаются MD, TXT, CSV и DOCX. Другие форматы нужно предварительно преобразовать.')
+    return suffix
+
+
 def import_case(root, payload, *, revision=None):
     root = Path(root).resolve()
     if not isinstance(payload, dict) or set(payload) != {'name', 'files'}:
@@ -93,13 +105,7 @@ def import_case(root, payload, *, revision=None):
         if not isinstance(item, dict) or set(item) != {'name', 'content', 'role'}:
             raise ValueError('Некорректный материал.')
         name = item['name']
-        if (not isinstance(name, str) or len(name) > 140 or not name.strip() or name.startswith('.') or
-                any(c in name for c in '/\\\x00') or any(ord(c) < 32 for c in name) or
-                name != unicodedata.normalize('NFC', name) or name.casefold() in {SCOPE_NAME.casefold(), "_otk_reconciliation.md"}):
-            raise ValueError('Недопустимое имя файла.')
-        suffix = Path(name).suffix.lower()
-        if suffix not in {'.md', '.txt', '.csv', '.docx'}:
-            raise ValueError('Пока поддерживаются MD, TXT, CSV и DOCX. Другие форматы нужно предварительно преобразовать.')
+        suffix = material_suffix(name)
         if not isinstance(item['role'], str) or item['role'] not in ROLES or not isinstance(item['content'], str) or len(item['content']) > MAX_FILE * 4 // 3 + 8:
             raise ValueError('Проверьте роль и размер файла: максимум 500 КБ на материал.')
         try:
@@ -188,8 +194,7 @@ def unpack_materials(payload):
                 name = unicodedata.normalize('NFC', parts[-1])
                 if name.casefold() in seen:
                     raise ValueError('В архиве повторяется имя файла: ' + name)
-                if Path(name).suffix.lower() not in {'.md', '.csv', '.txt', '.docx'}:
-                    raise ValueError('Неподдерживаемый файл в ZIP: ' + name)
+                material_suffix(name)
                 total += info.file_size
                 if not 0 < info.file_size <= MAX_FILE or total > MAX_TOTAL or len(files) >= MAX_FILES:
                     raise ValueError('Лимит: 20 непустых файлов, до 500 КБ каждый, 5 МБ суммарно.')

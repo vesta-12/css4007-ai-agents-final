@@ -18,7 +18,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 import bondscope
-from case_ingest import import_case, case_metadata, read_docx
+from case_ingest import import_case, case_metadata, read_docx, unpack_materials
 from case_overview import build_overview
 from case_tools import CaseRun
 from inbox_server import Inbox, material_preview
@@ -44,6 +44,25 @@ class ImportTests(unittest.TestCase):
         self.root = Path(self.tmp.name).resolve()
     def tearDown(self): self.tmp.cleanup()
     def submit(self, files): return import_case(self.root, dict(name='Кейс <пример>', files=files))
+
+    def test_reject_unexportable_name_before_creating_case(self):
+        with self.assertRaises(ValueError):
+            self.submit([material('brief:final.md')])
+        self.assertFalse((self.root / 'cases').exists())
+        self.assertFalse((self.root / '.private').exists())
+
+    def test_zip_preview_checks_leaf_names_and_preserves_unicode(self):
+        def unpack(name):
+            stream = io.BytesIO()
+            with zipfile.ZipFile(stream, 'w') as archive:
+                archive.writestr('__MACOSX/._data.csv', 'metadata')
+                archive.writestr('case/' + name, 'key,value\nA,1\n')
+            return unpack_materials({'content': base64.b64encode(stream.getvalue()).decode()})['files']
+
+        for name in ('brief:final.md', '_OTK_RECONCILIATION.md', '_otk_import_scope.md', '.hidden.txt'):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                unpack(name)
+        self.assertEqual([f['name'] for f in unpack('Заявки.CSV')], ['Заявки.CSV'])
 
     def test_import_keeps_exact_originals_and_separate_cases(self):
         raw = b'key,value\r\n001,2\r\n'
