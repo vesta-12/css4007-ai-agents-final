@@ -13,6 +13,7 @@ import unicodedata
 import uuid
 import xml.etree.ElementTree as ET
 import zipfile
+import zlib
 
 from case_tools import read_table
 
@@ -43,7 +44,7 @@ def read_docx(raw):
             if any(node.tag.rsplit('}', 1)[-1] in {'oMath', 'oMathPara', 'AlternateContent'} for node in document.iter()):
                 raise ValueError('В DOCX есть формулы или альтернативные блоки. Подготовьте полную текстовую версию.')
             def paragraph(p):
-                return ''.join((x.text or '') if x.tag.endswith('}t') else ' ' if x.tag.endswith(('}tab', '}br')) else '' for x in p.iter()).strip()
+                return ''.join((x.text or '') if x.tag.endswith('}t') else ' ' if x.tag.endswith(('}tab', '}br', '}cr')) else '' for x in p.iter()).strip()
             body = document.find('w:body', ns)
             if body is None:
                 raise ValueError('В DOCX нет основного текста.')
@@ -61,7 +62,7 @@ def read_docx(raw):
                     for row in node.findall('w:tr', ns):
                         blocks.append(' | '.join(' / '.join(paragraph(p) for p in cell.findall('w:p', ns)) for cell in row.findall('w:tc', ns)))
             return ('\n\n'.join(blocks) + '\n').encode()
-    except (zipfile.BadZipFile, KeyError, ET.ParseError, RuntimeError) as exc:
+    except (zipfile.BadZipFile, zlib.error, EOFError, KeyError, ET.ParseError, RuntimeError) as exc:
         raise ValueError('Не удалось прочитать DOCX. Проверьте файл.') from exc
 
 
@@ -206,7 +207,7 @@ def unpack_materials(payload):
                         raise ValueError('Неверный размер файла в архиве.')
                 files.append({'name': name, 'content': base64.b64encode(raw).decode('ascii')})
                 seen.add(name.casefold())
-    except (zipfile.BadZipFile, RuntimeError, EOFError, binascii.Error, UnicodeError, OSError) as exc:
+    except (zipfile.BadZipFile, zlib.error, RuntimeError, EOFError, binascii.Error, UnicodeError, OSError) as exc:
         raise ValueError('Не удалось прочитать ZIP с материалами.') from exc
     if not files:
         raise ValueError('В архиве нет материалов.')

@@ -10,6 +10,7 @@ import threading
 import time
 import unittest
 import zipfile
+import zlib
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -94,6 +95,23 @@ class ImportTests(unittest.TestCase):
             with self.subTest(names=[f['name'] for f in files]), self.assertRaises(ValueError): self.submit(files)
         self.assertFalse((self.root/'cases').exists())
         self.assertFalse((self.root/'.private').exists())
+
+    def test_damaged_compressed_input_returns_validation_error(self):
+        raw = docx('<w:p><w:r><w:t>Case</w:t></w:r></w:p>')
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as z:
+            z.writestr('brief.md', 'Case')
+        payload = {'content': base64.b64encode(archive.getvalue()).decode()}
+        with patch.object(zipfile.ZipExtFile, 'read', side_effect=zlib.error('damaged data')):
+            with self.assertRaisesRegex(ValueError, 'DOCX'):
+                self.submit([material('brief.docx', raw)])
+            with self.assertRaisesRegex(ValueError, 'ZIP'):
+                unpack_materials(payload)
+        self.assertFalse((self.root / 'cases').exists())
+
+    def test_docx_carriage_return_preserves_word_boundaries(self):
+        raw = docx('<w:p><w:r><w:t>Submit</w:t><w:cr/><w:t>before noon</w:t></w:r></w:p>')
+        self.assertEqual(read_docx(raw), b'Submit before noon\n')
 
     def test_docx_order_conversion_collision_and_unsupported_content(self):
         raw = docx('<w:p><w:r><w:t>Before</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>A</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>B</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>After</w:t></w:r></w:p>')
