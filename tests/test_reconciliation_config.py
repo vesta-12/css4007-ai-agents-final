@@ -201,7 +201,13 @@ class MappingTests(unittest.TestCase):
         def req(method,path,body=None,origin=None):
             conn=HTTPConnection('127.0.0.1',server.server_port,timeout=5)
             conn.request(method,path,json.dumps(body) if body is not None else None,{'Origin':origin or f'http://127.0.0.1:{server.server_port}', 'Content-Type':'application/json','X-BondScope-Action':'review'})
-            response=conn.getresponse();data=json.loads(response.read());status=response.status;conn.close();return status,data
+            try:
+                response = conn.getresponse()
+                raw = response.read()
+                self.assertEqual(response.getheader('Content-Length'), str(len(raw)))
+                return response.status, json.loads(raw)
+            finally:
+                conn.close()
         try:
             self.assertEqual(req('GET','/api/reconciliation?case=new_domain')[1]['status'],'not_configured')
             self.assertEqual(req('POST','/api/reconciliation/preview',self.payload(),'https://other.test')[0],403)

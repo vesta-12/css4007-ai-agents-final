@@ -81,6 +81,9 @@ class Inbox(BaseHTTPRequestHandler):
     def send_body(self, code, body, mime):
         self.send_response(code)
         self.send_header("Content-Type", mime + "; charset=utf-8")
+        # A rejected POST can still have unread request bytes. Let clients
+        # finish reading the response without waiting for a clean TCP close.
+        self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
