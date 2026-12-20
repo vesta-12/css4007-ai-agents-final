@@ -13,7 +13,7 @@ from model_runtime import completion, InvalidReply
 from model_config import get_model, completion_options
 import bondscope
 from case_tools import CaseRun
-from review_result import structured_result
+from review_result import latest_reconciliation, structured_result
 
 DEFAULT_GOAL = (
     "Изучи материалы кейса и правила словаря данных. Проверь таблицы по полному ключу из настроек сопоставления, если они доступны. "
@@ -96,8 +96,7 @@ def next_tool_choice(run, allow_repairs):
     """Enforce the authorized repair/verify cycle; the model still selects arguments."""
     if not allow_repairs or not run.profile:
         return 'auto'
-    latest = next((t['result'] for t in reversed(run.trace)
-                   if t['tool'] == 'inspect_table' and t['result'].get('reconciliation_checked')), None)
+    latest = latest_reconciliation(run)
     if latest and latest['revision'] != run.revision:
         return {'type': 'function', 'function': {'name': 'inspect_table'}}
     if latest and any(f['repairable'] for f in latest['findings']):
@@ -110,9 +109,8 @@ def tools_for_turn(run, allow_repairs):
     tools = tools_for(run.case_id)
     choice = next_tool_choice(run, allow_repairs)
     if choice == 'auto' or choice['function']['name'] != 'repair_table':
-        return tools
-    current = next(t['result'] for t in reversed(run.trace) if t['tool'] == 'inspect_table'
-                   and t['result'].get('reconciliation_checked') and t['result']['revision'] == run.revision)
+        return [tool for tool in tools if tool['function']['name'] != 'repair_table']
+    current = latest_reconciliation(run)
     candidates = [f for f in current['findings'] if f['repairable']]
     props = next(t['function']['parameters']['properties'] for t in tools if t['function']['name'] == 'repair_table')
     props['finding_id']['enum'] = [f['finding_id'] for f in candidates]
@@ -148,6 +146,8 @@ def final_format(step_ids):
 
 
 def run_agent(client, model, case_id, goal, max_steps=10, max_calls=12, allow_repairs=False, case_run=None, on_event=None):
+    if type(allow_repairs) is not bool:
+        raise ValueError("Repair permission must be a boolean")
     if not isinstance(goal, str) or not 1 <= len(goal.strip()) <= 4000:
         raise ValueError("Goal must contain 1–4000 characters")
     if type(max_steps) is not int or type(max_calls) is not int or not (1 <= max_steps <= 20 and 1 <= max_calls <= 24):
@@ -170,6 +170,7 @@ def run_agent(client, model, case_id, goal, max_steps=10, max_calls=12, allow_re
             "Use the reconciliation mapping returned by list_materials: inspect BOTH configured tables with the target full key from reconciliation.key; the runtime maps source_key when column names differ. "
             "If no mapping exists, profile tables and report inspection-only scope; do not invent repair authority. "
             "An inspect_table after value is only a proposal, and inspection never changes data. "
+            "In read-only mode, describe possible fixes as proposals and never request repair_table. "
             "Only a repair_table verified_draft result proves a completed edit. "
             "Only repair findings marked repairable. Inspect again after EACH repair to get fresh finding IDs and verify coverage. "
             "Drafts are automatically used by inspect_table. Missing or conflicting confirmations must stay unresolved. "
@@ -224,9 +225,8 @@ def run_agent(client, model, case_id, goal, max_steps=10, max_calls=12, allow_re
                                      "minItems": 1 if successful else 0, "maxItems": max_calls},
                 }})
                 run.check_sources()
-                latest = next((t["result"] for t in reversed(run.trace)
-                               if t["tool"] == "inspect_table" and "findings" in t["result"]), None)
-                if allow_repairs and run.profile and (not latest or not latest.get("reconciliation_checked")):
+                latest = latest_reconciliation(run)
+                if allow_repairs and run.profile and not latest:
                     raise ValueError("Inspect the configured table pair and full key before finishing")
                 if allow_repairs and latest:
                     if latest["revision"] != run.revision:
@@ -280,10 +280,9 @@ def run_agent(client, model, case_id, goal, max_steps=10, max_calls=12, allow_re
                     break
         if stopped:
             break
-    latest_inspection = next((t["result"] for t in reversed(run.trace)
-                              if t["tool"] == "inspect_table" and "findings" in t["result"]), None)
-    coverage_current = bool(latest_inspection and latest_inspection["revision"] == run.revision)
+    latest_inspection = latest_reconciliation(run)
     outcome = structured_result(run, stop)
+    coverage_current = outcome["reconciliation_current"]
     if explain and stop == "model_finished":
         outcome.update(scope="explanation_only", status="explained", limitations=["Общее пояснение без проверки кейса."])
     progress("finished", outcome=outcome, stop_reason=stop, tool_calls=calls)

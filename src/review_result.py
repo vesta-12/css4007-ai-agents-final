@@ -41,10 +41,15 @@ def recommendation(finding):
             "source_value": finding.get("source_value"), "column": finding.get("column")}
 
 
+def latest_reconciliation(run):
+    """A single-table profile cannot establish or replace a paired check."""
+    return next((t["result"] for t in reversed(run.trace)
+                 if t["tool"] == "inspect_table" and t["result"].get("status") != "error"
+                 and t["result"].get("reconciliation_checked")), None)
+
+
 def structured_result(run, stop):
-    inspections = [t["result"] for t in run.trace if t["tool"] == "inspect_table"
-                   and t["result"].get("status") != "error"]
-    latest = next((i for i in reversed(inspections) if i.get("reconciliation_checked")), None)
+    latest = latest_reconciliation(run)
     current = bool(latest and latest["revision"] == run.revision)
     remaining = latest["findings"] if current else []
     truncated = bool(current and latest.get("findings_truncated"))

@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 import bondscope
 from case_tools import CaseRun, read_table, table_bytes
-from review_agent import dispatch, run_agent, tools_for
+from review_agent import dispatch, run_agent, tools_for, tools_for_turn
 
 
 class CaseToolsTests(unittest.TestCase):
@@ -205,6 +205,53 @@ class AgentTests(unittest.TestCase):
             SimpleNamespace(choices=[SimpleNamespace(message=final, finish_reason="stop")]),
         ]
         self.assertEqual(run_agent(client, "mock", "bondscope", "List")["stop_reason"], "invalid_model_output")
+
+    def test_only_offer_repair_after_authorized_reconciliation(self):
+        run = CaseRun("bondscope")
+
+        def offered(allowed):
+            return {t["function"]["name"] for t in tools_for_turn(run, allowed)}
+
+        self.assertNotIn("repair_table", offered(True))
+        checked = run.inspect_table(["daily_summary.csv", "trade_register.csv"], ["bond_id", "trade_date"])
+        run.trace.append({"tool": "inspect_table", "result": checked})
+        self.assertNotIn("repair_table", offered(False))
+        self.assertIn("repair_table", offered(True))
+        finding = next(f for f in checked["findings"] if f["repairable"])
+        run.repair_table(finding["finding_id"], finding["rule"])
+        self.assertNotIn("repair_table", offered(True))
+        self.assertIn("inspect_table", offered(True))
+
+    def test_reject_non_boolean_permission_before_model_call(self):
+        client = Mock()
+        for invalid in ("false", 1, None):
+            with self.subTest(permission=invalid), self.assertRaises(ValueError):
+                run_agent(client, "mock", "bondscope", "Review", allow_repairs=invalid)
+        client.chat.completions.create.assert_not_called()
+
+    def inspect_then_finish(self, *tables):
+        client = Mock()
+        final = SimpleNamespace(tool_calls=None, refusal=None, content='{"summary":"Checked","result_steps":[1]}')
+        client.chat.completions.create.side_effect = [
+            *(tool_response("inspect_table", {"case_id": "bondscope", "table_ids": names,
+                                              "key": ["bond_id", "trade_date"]}) for names in tables),
+            SimpleNamespace(choices=[SimpleNamespace(message=final, finish_reason="stop")]),
+        ]
+        result = run_agent(client, "mock", "bondscope", "Inspect only")
+        self.assertEqual(result["stop_reason"], "model_finished")
+        return result
+
+    def test_single_table_profile_does_not_confirm_reconciliation(self):
+        result = self.inspect_then_finish(["daily_summary.csv"])
+        self.assertEqual(result["outcome"]["status"], "partial")
+        self.assertFalse(result["latest_table_check_current"])
+        self.assertIsNone(result["remaining_findings"])
+
+    def test_later_profile_preserves_confirmed_open_findings(self):
+        result = self.inspect_then_finish(["daily_summary.csv", "trade_register.csv"], ["daily_summary.csv"])
+        self.assertTrue(result["latest_table_check_current"])
+        self.assertGreater(result["outcome"]["unresolved_count"], 0)
+        self.assertEqual(result["remaining_findings"], result["trace"][0]["result"]["findings"])
 
     def test_read_only_run_rejects_repairs(self):
         client = Mock()
