@@ -5,7 +5,7 @@ The archived [Week 13 results](../evaluation/week13/) used `gpt-4.1-mini`. For c
 Run the tests offline from the project root.
 
 ```bash
-python3 -m unittest discover -s tests -p 'test_*.py' -v
+PYTHONPATH=src:tests python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
 The following commands make billable model calls. The last command writes to `evaluation/week13/` and can replace the archived traces. Use a disposable checkout to rerun it.
@@ -28,7 +28,7 @@ Use the existing OpenAI and python-dotenv installation and project-root .env. LL
 | repair_table | Write a verified draft within .private/runs/run_id | Current finding ID, permitted rule, dictionary evidence, unique match, cell diff and key-collision checks |
 | run_baseline | Execute the fixed training-majority algorithm on attendance_demo | Declared roles, binary labels, unique disjoint participant IDs, validation-only scoring |
 
-The model chooses tool names and arguments. The dispatcher rejects unknown tools, extra arguments, wrong types and a different case ID. There is no tool for shell execution, deletion, publication or approval. Draft creation requires the CLI flag --allow-repairs. The runtime blocks repair calls in read-only runs. Drafts report export_approved=false. An organizer-facing approval/export workflow is planned for Week 14.
+The model chooses tool names and arguments. The dispatcher rejects unknown tools, extra arguments, wrong types and a different case ID. There is no tool for shell execution, deletion, publication or approval. Draft creation requires the CLI flag --allow-repairs. The runtime blocks repair calls in read-only runs. Drafts report export_approved=false. The [Week 14 workflow](../reports/week-14.md) added approval of the exact draft before download.
 
 ## Supported cases and boundaries
 

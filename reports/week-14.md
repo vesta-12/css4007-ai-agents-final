@@ -4,7 +4,7 @@ Sofiya Serbina · CSS 4007 · ОТК.ai
 
 ## Completed Work
 
-I connected the review tools to the organizer workspace. An organizer can import a case, inspect the source lines behind a finding, compare a draft with its original and approve the exact version to download. I also documented my [research paper selection](paper-selection.md) on the evidence needed to justify a repair.
+I connected the review tools to the organizer workspace. An organizer can import a case, inspect the source lines behind a finding, compare a draft with its original and approve the exact version to download. The [research paper selection](paper-selection.md) discusses the evidence needed to justify a repair. The completed selection was committed on 16 December in [33851a2](https://github.com/vesta-12/css4007-ai-agents-final/commit/33851a2176c6625ff9b130ca65e40bd9b2d27453).
 
 ## Important Commits
 

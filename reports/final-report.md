@@ -5,7 +5,7 @@ Sofiya Serbina · CSS 4007 Artificial Intelligence · Level A · Final report ·
 ## Fork URL and Final Commit Hash
 
 - [Project fork](https://github.com/vesta-12/css4007-ai-agents-final) · [Project presentation](../OTK_Project_Defense.pdf) · [Research presentation](../OTK_Research_Paper.pdf)
-- Tested source and KADR regression commit [33d1cc9c16e61a6f5882921ed943b3bd8183deb5](https://github.com/vesta-12/css4007-ai-agents-final/commit/33d1cc9c16e61a6f5882921ed943b3bd8183deb5).
+- Tested source revision [b5ca3e052e1324a7b45674b61623e166ee959f4e](https://github.com/vesta-12/css4007-ai-agents-final/commit/b5ca3e052e1324a7b45674b61623e166ee959f4e).
 - The submission includes this report and the test records added after the source checks. The full submission SHA is supplied with the fork URL. Run `git rev-parse HEAD` on the submitted checkout to verify it.
 
 ## Demonstrated Level and Functionality
@@ -55,7 +55,7 @@ The organizer authorizes the source and the permitted operation. The model can r
 | [BondScope](../evaluation/week13/bondscope.json) | Six live tool calls, two verified edits, exact CSV match. B023 stayed blank. A [second matching trade](../evaluation/week13/ambiguous_register.json) blocked both edits in the variant. |
 | [Attendance](../evaluation/week13/attendance_demo.json) | The training majority was 0. Three of four validation predictions were correct, giving 0.75 accuracy. This verifies the scoring path on a small fixture. |
 | [ShiftPlanner](../evaluation/week14/document-evaluation.json) | The development case exposed conflicting formats, missing inputs and an undefined objective. The paired control produced no false issues in the recorded check. |
-| [DemoDock](../evaluation/week15/demodock/reference/validation.json) | Isolated tool validation reproduced six cell changes in four requests. Nineteen findings remained across 18 requests. No model was called. |
+| [DemoDock](../evaluation/week15/demodock/reference/validation.json) | Isolated tool validation reproduced six cell changes in four requests. Nineteen findings remained across 18 requests. The isolated check used no model. A separate [read-only run on 11 December](week-15.md#demodock-runs-on-11-december) blocked a requested edit at revision zero. |
 | [VeloPulse](../evaluation/week16/velopulse/postfix.json) | The live regression matched 11 distinct issues and six permitted edits with no extras. All eight original files were preserved. The final status was `needs_attention`. |
 
 The [first VeloPulse attempt](../evaluation/week16/velopulse/measurements.json) found 5 of 11 issues. The evaluator declined an incomplete mapping, so the table stage was skipped. A separate assisted attempt encountered provider errors. After the parser fix, the repeat used the same inputs and a scripted confirmation against the frozen reference. The full run took about 296 seconds, including a timeout and retry. The same AI assistant designed and scored this synthetic case. These results support regression testing. I kept the later organizer walkthrough separate from the VeloPulse regression.
@@ -68,7 +68,7 @@ The [nine-call table trace](../evaluation/week17/kadr/README.md#table-trace) sho
 
 ### Final checks and limits
 
-The [final evaluation](../evaluation/week17/test-results.md) records 195 passing Python tests, including all five HTTP checks that were blocked in the [earlier run](../evaluation/week16/test-results.md), and 10 separate passing Node.js tests. The added KADR test checks both the successful export and rejection of a modified result. The [offline test commands](../README.md#run-the-checks) require no provider key.
+The [final evaluation](../evaluation/week17/test-results.md) records 203 passing Python tests, including all five HTTP checks that were blocked in the [earlier run](../evaluation/week16/test-results.md), and 10 separate passing Node.js tests. The added KADR test checks both the successful export and rejection of a modified result. The final regression tests cover the permissions shown to the model, incomplete table comparisons and failed uploads. Rebuilding the KADR export from the saved review yielded the same material hash. The [offline test commands](../README.md#run-the-checks) require no provider key.
 
 KADR is a prepared case with an AI-assisted checklist. A correct citation cannot establish that the model understood the document. The organizer must still review the findings. The agent has no authority to publish the case.
 
