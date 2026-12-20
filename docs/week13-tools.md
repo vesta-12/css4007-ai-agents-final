@@ -1,15 +1,22 @@
 # Week 13 tool integration
 
-The organizer can run a model-selected review from the project root.
+The archived [Week 13 results](../evaluation/week13/) used `gpt-4.1-mini`. For current installation steps and model settings, see the [README](../README.md) and [model configuration](../src/model_config.py).
+
+Run the tests offline from the project root.
 
 ```bash
 python3 -m unittest discover -s tests -p 'test_*.py' -v
+```
+
+The following commands make billable model calls. The last command writes to `evaluation/week13/` and can replace the archived traces. Use a disposable checkout to rerun it.
+
+```bash
 python3 src/review_agent.py --case bondscope --allow-repairs --output .private/bondscope-run.json
 python3 src/review_agent.py --case attendance_demo --goal "Inspect the declared data roles and run the majority baseline." --output .private/baseline-run.json
 python3 scripts/check_week13.py
 ```
 
-Use the existing OpenAI and python-dotenv installation and project-root .env. LLM_API_KEY or OPENAI_API_KEY supplies the key. LLM_MODEL defaults to gpt-4.1-mini.
+Use the existing OpenAI and python-dotenv installation and project-root .env. LLM_API_KEY or OPENAI_API_KEY supplies the key.
 
 ## Tool permissions
 

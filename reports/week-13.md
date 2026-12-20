@@ -16,6 +16,8 @@ I added a small synthetic attendance_demo case to exercise the planned majority-
 
 The integration includes a model-selected execution loop, permission checks, regression tests and recorded real-model evaluations.
 
+Both commits were recorded on 30 November, following the 23–29 November reporting window.
+
 ## Current Functionality
 
 The model can call list_materials, find_evidence, inspect_table, repair_table and run_baseline. The dispatcher validates names and arguments. Draft repair requires explicit permission through --allow-repairs. Tools have access to participant materials in the selected case. Source files are checked for changes during a run.
@@ -35,6 +37,10 @@ Real-model evaluation used gpt-4.1-mini.
 Structured traces and independent checks are stored in evaluation/week13/. Draft CSV copies from the original-case evaluation are stored alongside the trace. The evaluation script compares original files byte-for-byte after each run.
 
 An additional organizer-run BondScope check used six tool calls and produced two verified draft revisions. I compared its final CSV with the expected table and checked its SHA-256 against the trace. Exactly two cells changed, both on CSV line 17. The final table inspection was current, and B023 remained unresolved.
+
+### How to check the debugging result
+
+In the [six-call trace](../evaluation/week13/bondscope.json), step 3 trims the B017 key. Line 17 of the [first draft](../evaluation/week13/bondscope-draft-1.csv) still has an empty price. Step 4 finds a unique match for 11 November. Only the [second draft](../evaluation/week13/bondscope-draft-2.csv), written at step 5, contains `97.56`. Step 6 checks that revision. This gives a direct test for a premature completion claim. In the [conflicting-register variant](../evaluation/week13/ambiguous_register.json), two matches prevent the agent from choosing a price.
 
 ## Problems Encountered
 
