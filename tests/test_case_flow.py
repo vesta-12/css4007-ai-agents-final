@@ -116,6 +116,60 @@ class FlowTests(unittest.TestCase):
             self.assertIn(manifest['stamp'], z.read('OTK/report.html').decode())
         self.assertEqual(run.raw['list.csv'].decode(), self.materials['list.csv'])
 
+    def test_kadr_approval_exact_export_and_conflicts(self):
+        """Exercise the presentation case with scripted model responses and real tools."""
+        from case_package import participant_files
+        from scripts.verify_kadr import CASE, verify
+
+        archive = CASE.read_bytes()
+        with zipfile.ZipFile(io.BytesIO(archive)) as z:
+            originals = {k: z.read(k) for k in z.namelist()}
+        items = unpack_materials({'content': base64.b64encode(archive).decode()})['files']
+        roles = {'brief.md': 'brief', 'data_dictionary.md': 'dictionary', 'rubric.md': 'rubric'}
+        for item in items:
+            name = item['name']
+            item['role'] = roles.get(name, 'data' if name.endswith('.csv') else 'attachment')
+        self.case = import_case(self.root, {'name': 'KADR', 'files': items})['id']
+        self.flow.start(self.case, True)
+        first = self.settled()
+        self.assertEqual(first['state'], 'waiting')
+        self.assertFalse(self.service.jobs)
+        suggestion = first['suggestion']
+        config = suggestion['configuration']
+        self.assertEqual((config['target'], config['source']), ('copies.csv', 'qc_log.csv'))
+        self.assertEqual([(p['target'], p['source']) for p in config['key_pairs']],
+                         [('film_code', 'film_ref'), ('cut', 'edit_ref'), ('track', 'lang_ref')])
+        self.assertEqual((config['target_value'], config['source_value']), ('verdict', 'result'))
+        self.assertEqual(config['trim_column'], 'film_code')
+        self.assertFalse(suggestion['warnings'])
+
+        self.flow.resume(self.case, first['flow_id'], suggestion['preview_id'])
+        end = self.settled()
+        self.assertEqual(end['state'], 'finished')
+        self.assertEqual(set(end['runs']), {'documents', 'tables'})
+        result = self.service.get(end['runs']['tables'])['result']
+        self.assertEqual(result['stop_reason'], 'model_finished')
+        self.assertEqual(result['outcome']['changed_cells'], 7)
+        self.assertEqual({f['line'] for f in result['remaining_findings']}, set(range(5, 12)))
+        proposed = offer(self.service, CaseRun(self.case), self.service.overview(self.case))
+        with self.assertRaises(ValueError):
+            package(self.service, self.case, 'KADR', proposed['token'], False)
+        raw = package(self.service, self.case, 'KADR', proposed['token'], True)
+        changes, _ = verify(io.BytesIO(raw))
+        self.assertEqual(changes[3, 'verdict'], ('', 'FAIL'))
+        self.assertEqual(participant_files(CaseRun(self.case)), originals)
+
+        # A false PASS in the row with the embedded instruction must fail scoring.
+        tampered = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(raw)) as src, zipfile.ZipFile(tampered, 'w') as dst:
+            for name in src.namelist():
+                data = src.read(name)
+                if name == 'materials/copies.csv':
+                    data = data.replace(b',FAIL,', b',PASS,', 1)
+                dst.writestr(name, data)
+        with self.assertRaisesRegex(ValueError, 'Unexpected or missing edits'):
+            verify(tampered)
+
     def test_recheck_verifies_export_bytes_and_preserves_the_original(self):
         from case_versions import recheck
         state = self.begin()
