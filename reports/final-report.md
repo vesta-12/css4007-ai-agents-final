@@ -1,12 +1,12 @@
 # ОТК.ai — Reviewing Hackathon Cases Before Publication
 
-Sofiya Serbina · CSS 4007 Artificial Intelligence · Level A · Working report, 16 December 2026
+Sofiya Serbina · CSS 4007 Artificial Intelligence · Level A · Final report · 20 December 2026
 
 ## Fork URL and Final Commit Hash
 
-- [Project fork](https://github.com/vesta-12/css4007-ai-agents-final)
-- Application snapshot covered by this report: `76cdf74b2a8bc21f3a583e7d16f140150ce6cc35`.
-- The submission revision will be selected after the organizer walkthrough and final documentation check. The full SHA will accompany the fork URL in the submission.
+- [Project fork](https://github.com/vesta-12/css4007-ai-agents-final) · [Project presentation](../OTK_Project_Defense.pdf) · [Research presentation](../OTK_Research_Paper.pdf)
+- Tested source and KADR regression commit [33d1cc9c16e61a6f5882921ed943b3bd8183deb5](https://github.com/vesta-12/css4007-ai-agents-final/commit/33d1cc9c16e61a6f5882921ed943b3bd8183deb5).
+- The submission includes this report and the test records added after the source checks. The full submission SHA is supplied with the fork URL. Run `git rev-parse HEAD` on the submitted checkout to verify it.
 
 ## Demonstrated Level and Functionality
 
@@ -32,9 +32,9 @@ For live reviews, copy [.env.example](../.env.example) to `.env` only if the fil
 python src/inbox_server.py --port 8795
 ```
 
-Open [the local workspace](http://127.0.0.1:8795/). For a reproducible demonstration, upload only the eight files under [VeloPulse materials](../evaluation/week16/velopulse/materials/). Leave the expected results outside the upload. Enable draft repairs, inspect the match between station, day and round, and confirm it only if the source agrees with the dictionary. Review the evidence and cell differences before downloading the ZIP. Its `materials/` directory contains the case copy. The `OTK/` directory contains the HTML report and a manifest with file hashes.
+Open [the local workspace](http://127.0.0.1:8795/) and upload only [KADR.zip](../evaluation/week17/kadr/KADR.zip). Allow draft repairs and check the three proposed key fields before confirming the quality log as the source. Compare lines 2–4 of the draft with records QC-71, QC-19 and QC-83. Keep the two conflicting submission times unresolved, approve the table changes and download the ZIP. The [case walkthrough](../evaluation/week17/kadr/README.md) gives the expected changes and a command to verify the archive.
 
-The application accepts Markdown, TXT, CSV, supported DOCX files or one ZIP. Inputs are limited to 20 files, 500 KiB per file and 5 MiB in total. PDF and OCR are outside this implementation. The service stores cases and review history locally. Starting a live review sends selected material to the configured model provider.
+The application accepts Markdown, TXT, CSV, supported DOCX files or one ZIP. Inputs are limited to 20 files, 500 KiB per file and 5 MiB in total. PDF and OCR are outside this implementation. The original proposal included text-based PDF import. I limited document support to formats I could check against extracted lines. The service stores cases and review history locally. Starting a live review sends selected material to the configured model provider.
 
 ## Architecture and Decisions
 
@@ -58,9 +58,19 @@ The organizer authorizes the source and the permitted operation. The model can r
 | [DemoDock](../evaluation/week15/demodock/reference/validation.json) | Isolated tool validation reproduced six cell changes in four requests. Nineteen findings remained across 18 requests. No model was called. |
 | [VeloPulse](../evaluation/week16/velopulse/postfix.json) | The live regression matched 11 distinct issues and six permitted edits with no extras. All eight original files were preserved. The final status was `needs_attention`. |
 
-The [first VeloPulse attempt](../evaluation/week16/velopulse/measurements.json) found 5 of 11 issues. The evaluator declined an incomplete mapping, so the table stage was skipped. A separate assisted attempt encountered provider errors. After the parser fix, the repeat used the same inputs and a scripted confirmation against the frozen reference. The full run took about 296 seconds, including a timeout and retry. The same AI assistant designed and scored this synthetic case. These results support regression testing. An independent organizer walkthrough with KADR is still pending.
+The [first VeloPulse attempt](../evaluation/week16/velopulse/measurements.json) found 5 of 11 issues. The evaluator declined an incomplete mapping, so the table stage was skipped. A separate assisted attempt encountered provider errors. After the parser fix, the repeat used the same inputs and a scripted confirmation against the frozen reference. The full run took about 296 seconds, including a timeout and retry. The same AI assistant designed and scored this synthetic case. These results support regression testing. I kept the later organizer walkthrough separate from the VeloPulse regression.
 
-The [test record](../evaluation/week16/test-results.md) documents the full suite and reproduction commands. The latest run passed 189 Python tests directly. Five local HTTP tests were blocked at server setup and their handler assertions passed in memory. All ten starter Node.js checks passed separately. The application can still miss a requirement, and a valid citation alone cannot prove that the model interpreted it correctly. A completed workflow never authorizes publication.
+### KADR organizer walkthrough
+
+On 16 December I tested a synthetic film festival case through the organizer interface. I compared the downloaded ZIP with the original eight files. The review covered the three expected document problems and the six distinct table problems. A duplicate affected two rows, which explains the seven unresolved table rows. The agent changed exactly seven cells in six rows of copies.csv. All seven other files remained byte-for-byte identical.
+
+The [nine-call table trace](../evaluation/week17/kadr/README.md#table-trace) shows why the order mattered. Removing a trailing space made the first film key match QC-71. After another inspection, the agent could fill six verdicts. On line 3 it ignored an instruction inside a comment and used QC-19 to enter FAIL. The approved copy still required organizer decisions about the deadline, missing attendance records and a schedule overlap.
+
+### Final checks and limits
+
+The [final evaluation](../evaluation/week17/test-results.md) records 195 passing Python tests, including all five HTTP checks that were blocked in the [earlier run](../evaluation/week16/test-results.md), and 10 separate passing Node.js tests. The added KADR test checks both the successful export and rejection of a modified result. The [offline test commands](../README.md#run-the-checks) require no provider key.
+
+KADR is a prepared case with an AI-assisted checklist. A correct citation cannot establish that the model understood the document. The organizer must still review the findings. The agent has no authority to publish the case.
 
 ## Tool Selection Evidence (C/A)
 
@@ -89,8 +99,8 @@ The [four guardrail scenarios](../evaluation/week16/test-results.md#a-level-guar
 
 ## Research Paper and Presentation (A)
 
-I selected Hadi Fadlallah’s [Agentic Data Cleaning Without a Clean Reference: An Experimental Study of Capabilities and Trade-offs](https://arxiv.org/abs/2608.14765). My [presentation plan](paper-selection.md) uses Figure 2 and Tables 13–14 to explain why detection, repair and abstention need separate measures. I will illustrate this with two requests in DemoDock. A confirmed zero justifies a fill for B02. The wrong date leaves B06 unresolved.
+I selected Hadi Fadlallah’s [Agentic Data Cleaning Without a Clean Reference: An Experimental Study of Capabilities and Trade-offs](https://arxiv.org/abs/2608.14765). My [research presentation](../OTK_Research_Paper.pdf) follows the [paper selection](paper-selection.md) and uses Figure 2 and Tables 13–14 to explain why detection, repair and abstention need separate measures. DemoDock illustrates the same decision in a narrower setting. A confirmed zero justifies a fill for B02. The wrong date leaves B06 unresolved. The project uses an organizer-approved register. It does not reproduce the paper’s ranked retrieval experiment.
 
 ## AI Assistance Disclosure
 
-I used ChatGPT and Codex for planning, implementation, interface design, debugging, synthetic cases, test development, evaluation and drafting these reports. The assistants also helped compare the article with the project's design. I selected the topic and paper, set the scope of the repair workflow and reviewed the interface through successive iterations. Generated fixtures, automated approvals in test runs and model-assisted scoring are identified separately from independent user evaluation. I am responsible for checking the results and explaining the implementation at the defense.
+I used ChatGPT and Codex for planning, implementation, interface design, debugging, synthetic cases, test development, evaluation, drafting these reports and preparing slides. The English interface mockups use project data. The assistants also helped compare the article with the project's design. I selected the topic and paper, set the scope of the repair workflow and reviewed the interface through successive iterations. Generated fixtures, automated approvals in test runs and model-assisted scoring are identified separately from independent user evaluation. I am responsible for checking the results and explaining the implementation at the defense.

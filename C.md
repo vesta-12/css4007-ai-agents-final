@@ -1,6 +1,6 @@
 # C Level — Tool-Using AI Agent
 
-[Shared calendar, diagnostic, grading, reports, and submission rules](README.md) apply to every level.
+[Shared calendar, diagnostic, grading, reports, and submission rules](COURSE.md) apply to every level.
 
 ## Objective
 

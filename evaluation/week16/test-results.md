@@ -52,4 +52,4 @@ PYTHONPATH=src:tests python -m unittest -v \
 
 - **DemoDock.** The [original isolated check](../week15/demodock/reference/validation.json) compared the draft with an expected CSV. The current tool replay reproduced all six changes and 19 unresolved findings. The current validator classifies the empty confirmation for B26 as an invalid source field. The earlier result counted it as a conflict. Both versions preserve the existing value.
 - **VeloPulse.** The [reference](velopulse/oracle.json) was fixed before the [first attempt](velopulse/measurements.json). The evaluator matched findings to distinct causes and compared every exported cell with the permitted edits. The [regression](velopulse/postfix.json) matched 11 issues and six edits with zero extras. It reused the original materials after a parser change.
-- **Human evaluation.** The organizer's independent KADR review remains open. It contributes no score to these results.
+- **Human evaluation.** The KADR walkthrough was pending at the time of this run. Its [subsequent results](../week17/kadr/README.md) are separate from the VeloPulse score.
